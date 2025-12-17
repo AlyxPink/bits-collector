@@ -16,9 +16,13 @@
   import LumenGeneratorUpgrade from "$lib/components/upgrades/LumenGeneratorUpgrade.svelte";
   import AutoConvertersTab from "$lib/components/upgrades/AutoConvertersTab.svelte";
   import PrestigeResetButton from "$lib/components/stats/PrestigeResetButton.svelte";
+  import SynthesizersTab from "$lib/components/upgrades/SynthesizersTab.svelte";
+  import ResonanceTab from "$lib/components/upgrades/ResonanceTab.svelte";
+  import InfusionTab from "$lib/components/upgrades/InfusionTab.svelte";
+  import RadianceTab from "$lib/components/upgrades/RadianceTab.svelte";
 
   let activeTab = $state<
-    "luminance" | "generators" | "autoConverters" | "powerups" | "breakthroughs"
+    "luminance" | "generators" | "autoConverters" | "powerups" | "breakthroughs" | "synthesizers" | "resonance" | "infusion" | "radiance"
   >("luminance");
 
   let mounted = $state(false);
@@ -74,7 +78,11 @@
               | "generators"
               | "autoConverters"
               | "powerups"
-              | "breakthroughs";
+              | "breakthroughs"
+              | "synthesizers"
+              | "resonance"
+              | "infusion"
+              | "radiance";
           } else if (canAfford) {
             // Purchase tab unlock with success feedback
             const success = upgrades.purchaseTabUnlock(tab.id);
@@ -85,7 +93,11 @@
                 | "generators"
                 | "autoConverters"
                 | "powerups"
-                | "breakthroughs";
+                | "breakthroughs"
+                | "synthesizers"
+                | "resonance"
+                | "infusion"
+                | "radiance";
             }
           }
         }}
@@ -163,17 +175,6 @@
       </button>
     {/each}
 
-    <!-- Future tab placeholder -->
-    <div
-      class="h-16 flex flex-col items-center justify-center border-b border-green-500/10 text-gray-600 opacity-50"
-    >
-      <div class="text-lg mb-1">❓</div>
-      <div
-        class="text-xs font-bold uppercase tracking-wider leading-none text-center"
-      >
-        Soon
-      </div>
-    </div>
   </div>
 
   <!-- Content Area -->
@@ -242,6 +243,22 @@
       {:else if activeTab === "luminance"}
         <p class="text-sm opacity-60">
           Generate lumen energy and purchase powerful luminance upgrades
+        </p>
+      {:else if activeTab === "synthesizers"}
+        <p class="text-sm opacity-60">
+          Automate advanced color synthesis using Lumen energy
+        </p>
+      {:else if activeTab === "resonance"}
+        <p class="text-sm opacity-60">
+          Unlock passive bonuses by maintaining strategic color combinations
+        </p>
+      {:else if activeTab === "infusion"}
+        <p class="text-sm opacity-60">
+          Sacrifice colors for permanent stacking bonuses
+        </p>
+      {:else if activeTab === "radiance"}
+        <p class="text-sm opacity-60">
+          End-game prestige system - sacrifice Celestial colors for Light Levels
         </p>
       {/if}
     </div>
@@ -396,6 +413,14 @@
               </div>
             {/if}
           </div>
+        {:else if activeTab === "synthesizers"}
+          <SynthesizersTab />
+        {:else if activeTab === "resonance"}
+          <ResonanceTab />
+        {:else if activeTab === "infusion"}
+          <InfusionTab />
+        {:else if activeTab === "radiance"}
+          <RadianceTab />
         {/if}
       </div>
     {:else}

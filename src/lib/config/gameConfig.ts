@@ -8,6 +8,11 @@ export * from "./converters.config";
 export * from "./lumen.config";
 export * from "./mixedColors.config";
 export * from "./pureColors.config";
+export * from "./advancedColors.config";
+export * from "./synthesizers.config";
+export * from "./resonance.config";
+export * from "./infusion.config";
+export * from "./radiance.config";
 
 // Additional game-wide constants that don't fit in other categories
 export const GAME_CONSTANTS = {

@@ -129,4 +129,33 @@ export const TAB_UNLOCK_CONFIG: Record<string, TabUnlockConfig> = {
 		green: 500,
 		blue: 500,
 	},
+	// Advanced upgrade tabs
+	synthesizers: {
+		white: 100,
+		red: 200,
+		green: 200,
+		blue: 200,
+		lumen: 500, // Requires Lumen for synthesis operations
+	},
+	resonance: {
+		white: 200,
+		red: 400,
+		green: 400,
+		blue: 400,
+		lumen: 1000,
+	},
+	infusion: {
+		white: 300,
+		red: 600,
+		green: 600,
+		blue: 600,
+		lumen: 2000,
+	},
+	radiance: {
+		white: 500,
+		red: 1000,
+		green: 1000,
+		blue: 1000,
+		lumen: 5000, // High cost, also requires Stellar III infusion
+	},
 };

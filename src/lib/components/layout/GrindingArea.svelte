@@ -7,8 +7,13 @@
   import MixedColorsTab from "$lib/components/currency/colors/MixedColorsTab.svelte";
   import PureColorsTab from "$lib/components/currency/colors/PureColorsTab.svelte";
   import LumenTab from "$lib/components/currency/lumen/LumenTab.svelte";
+  import MonochromeColorsTab from "$lib/components/currency/colors/MonochromeColorsTab.svelte";
+  import GemColorsTab from "$lib/components/currency/colors/GemColorsTab.svelte";
+  import MetallicColorsTab from "$lib/components/currency/colors/MetallicColorsTab.svelte";
+  import TranslucentColorsTab from "$lib/components/currency/colors/TranslucentColorsTab.svelte";
+  import CelestialColorsTab from "$lib/components/currency/colors/CelestialColorsTab.svelte";
 
-  let activeTab = $state<"lumen" | "rgb" | "mixed" | "pure">("lumen");
+  let activeTab = $state<"lumen" | "rgb" | "mixed" | "pure" | "monochrome" | "gem" | "metallic" | "translucent" | "celestial">("lumen");
 
   // Tab configuration with unlock requirements
   let tabs = $derived([
@@ -37,6 +42,41 @@
       iconType: "diamond" as const,
       unlocked: $pixels.lifetimeWhite >= 50,
       requirement: 50,
+    },
+    {
+      id: "monochrome" as const,
+      label: "Mono",
+      iconType: "circle" as const,
+      unlocked: $pixels.lifetimeWhite >= 100,
+      requirement: 100,
+    },
+    {
+      id: "gem" as const,
+      label: "Gem",
+      iconType: "gem" as const,
+      unlocked: $pixels.lifetimeWhite >= 150,
+      requirement: 150,
+    },
+    {
+      id: "metallic" as const,
+      label: "Metal",
+      iconType: "metal" as const,
+      unlocked: $pixels.lifetimeWhite >= 200,
+      requirement: 200,
+    },
+    {
+      id: "translucent" as const,
+      label: "Trans",
+      iconType: "prism" as const,
+      unlocked: $pixels.lifetimeWhite >= 300,
+      requirement: 300,
+    },
+    {
+      id: "celestial" as const,
+      label: "Celest",
+      iconType: "star" as const,
+      unlocked: $pixels.lifetimeWhite >= 500,
+      requirement: 500,
     },
   ]);
 
@@ -89,6 +129,23 @@
               <div
                 class="w-4 h-4 bg-gradient-to-br from-red-600 to-blue-600 transform rotate-45 rounded-sm"
               ></div>
+            {:else if tab.iconType === "circle"}
+              <!-- Monochrome gray circle -->
+              <div class="w-4 h-4 bg-gradient-to-br from-gray-300 to-gray-600 rounded-full"></div>
+            {:else if tab.iconType === "gem"}
+              <!-- Gem diamond shape -->
+              <div class="w-4 h-4 bg-gradient-to-br from-amber-400 to-purple-500 transform rotate-45 rounded-sm"></div>
+            {:else if tab.iconType === "metal"}
+              <!-- Metallic shiny circle -->
+              <div class="w-4 h-4 bg-gradient-to-br from-yellow-300 via-gray-200 to-yellow-500 rounded-full border border-yellow-400/50"></div>
+            {:else if tab.iconType === "prism"}
+              <!-- Translucent prism/rainbow -->
+              <div class="w-4 h-4 bg-gradient-to-r from-red-400 via-green-400 to-blue-400 rounded-sm transform rotate-12"></div>
+            {:else if tab.iconType === "star"}
+              <!-- Celestial star -->
+              <div class="w-4 h-4 bg-gradient-to-br from-yellow-300 to-orange-400 rounded-full relative">
+                <div class="absolute inset-0.5 bg-yellow-200 rounded-full animate-pulse"></div>
+              </div>
             {/if}
           {:else}
             <!-- Lock icon -->
@@ -163,6 +220,16 @@
       <MixedColorsTab />
     {:else if activeTab === "pure"}
       <PureColorsTab />
+    {:else if activeTab === "monochrome"}
+      <MonochromeColorsTab />
+    {:else if activeTab === "gem"}
+      <GemColorsTab />
+    {:else if activeTab === "metallic"}
+      <MetallicColorsTab />
+    {:else if activeTab === "translucent"}
+      <TranslucentColorsTab />
+    {:else if activeTab === "celestial"}
+      <CelestialColorsTab />
     {/if}
   </div>
 </div>

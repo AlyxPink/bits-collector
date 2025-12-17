@@ -1,13 +1,12 @@
 <script lang="ts">
   import { pixels } from "$lib/currency/implementations/PixelsCurrency";
+  import { compositeColors } from "$lib/currency/implementations/CompositeColorsCurrency";
+  import { mixedColorsUnlocked } from "$lib/currency/implementations/MixedColorsCurrency";
+  import { pureColorsUnlocked } from "$lib/currency/implementations/PureColorsCurrency";
   import {
-    mixedColors,
-    mixedColorsUnlocked,
-  } from "$lib/currency/implementations/MixedColorsCurrency";
-  import {
-    pureColors,
-    pureColorsUnlocked,
-  } from "$lib/currency/implementations/PureColorsCurrency";
+    advancedColors,
+    advancedColorsUnlocked,
+  } from "$lib/currency/implementations/AdvancedColorsCurrency";
   import {
     lux,
     formatLux,
@@ -15,12 +14,49 @@
   } from "$lib/currency/implementations/LuxCurrency";
   import { lumen } from "$lib/currency/implementations/LumenCurrency";
   import SettingsButton from "$lib/components/settings/SettingsButton.svelte";
+  import { MIXED_COLOR_UNLOCK_ORDER } from "$lib/config/mixedColors.config";
+  import { PURE_COLOR_UNLOCK_ORDER } from "$lib/config/pureColors.config";
 
   interface Props {
     onSettingsClick: () => void;
   }
 
   let { onSettingsClick }: Props = $props();
+
+  // Reactive derived values for mixed colors with counts > 0
+  let mixedWithCounts = $derived(
+    MIXED_COLOR_UNLOCK_ORDER
+      .map(id => $compositeColors[id])
+      .filter(c => c && c.unlocked && c.count > 0)
+  );
+
+  // Reactive derived values for pure colors with counts > 0
+  let pureWithCounts = $derived(
+    PURE_COLOR_UNLOCK_ORDER
+      .map(id => $compositeColors[id])
+      .filter(c => c && c.unlocked && c.count > 0)
+  );
+
+  // Reactive derived values for advanced colors by category
+  let monochromeWithCounts = $derived(
+    Object.values($advancedColors).filter(c => c.type === 'monochrome' && c.count > 0)
+  );
+
+  let gemWithCounts = $derived(
+    Object.values($advancedColors).filter(c => c.type === 'gem' && c.count > 0)
+  );
+
+  let metallicWithCounts = $derived(
+    Object.values($advancedColors).filter(c => c.type === 'metallic' && c.count > 0)
+  );
+
+  let translucentWithCounts = $derived(
+    Object.values($advancedColors).filter(c => c.type === 'translucent' && c.count > 0)
+  );
+
+  let celestialWithCounts = $derived(
+    Object.values($advancedColors).filter(c => c.type === 'celestial' && c.count > 0)
+  );
 
   // Format numbers with thousand separators for better readability
   function formatNumber(value: number): string {
@@ -69,7 +105,8 @@
       <!-- Left: Multi-row Currency Display -->
       <div class="flex flex-col gap-1 flex-shrink-0">
         <!-- Lumen Display -->
-        <div class="flex items-center gap-2 mb-1">
+        <div class="flex items-center gap-2 sm:gap-3">
+          <span class="text-xs text-gray-400 min-w-[3rem]">Lumen</span>
           <div class="flex items-center gap-1">
             <div
               class="w-2 h-2 bg-gradient-to-r from-yellow-400 to-orange-400 rounded-full shadow-lg shadow-yellow-500/50"
@@ -82,7 +119,8 @@
         </div>
 
         <!-- Row 1: RGB + White (always visible) -->
-        <div class="flex items-center gap-3 sm:gap-4">
+        <div class="flex items-center gap-2 sm:gap-3">
+          <span class="text-xs text-gray-400 min-w-[3rem]">RGB</span>
           <div class="flex items-center gap-1">
             <div
               class="w-2 h-2 bg-red-500 rounded-full shadow-lg shadow-red-500/50"
@@ -124,47 +162,134 @@
         </div>
 
         <!-- Row 2: Mixed Colors (visible when unlocked and any owned) -->
-        {#if $mixedColorsUnlocked}
-          {@const mixedWithCounts = mixedColors
-            .getMixedColors()
-            .filter((c) => c.count > 0)}
-          {#if mixedWithCounts.length > 0}
-            <div class="flex items-center gap-3 sm:gap-4">
-              {#each mixedWithCounts as color}
-                <div class="flex items-center gap-1">
-                  <div
-                    class="w-2 h-2 rounded-full shadow-lg {color.circleColor} {color.shadowColor}"
-                  ></div>
-                  <span
-                    class="font-bold text-white text-sm min-w-[1.5rem] text-right"
-                    >{formatNumber(color.count)}</span
-                  >
-                </div>
-              {/each}
-            </div>
-          {/if}
+        {#if $mixedColorsUnlocked && mixedWithCounts.length > 0}
+          <div class="flex items-center gap-2 sm:gap-3">
+            <span class="text-xs text-gray-400 min-w-[3rem]">Mixed</span>
+            {#each mixedWithCounts as color}
+              <div class="flex items-center gap-1">
+                <div
+                  class="w-2 h-2 rounded-full shadow-lg {color.circleColor} {color.shadowColor}"
+                ></div>
+                <span
+                  class="font-bold text-white text-sm min-w-[1.5rem] text-right"
+                  >{formatNumber(color.count)}</span
+                >
+              </div>
+            {/each}
+          </div>
         {/if}
 
         <!-- Row 3: Pure Colors (visible when unlocked and any owned) -->
-        {#if $pureColorsUnlocked}
-          {@const pureWithCounts = pureColors
-            .getPureColors()
-            .filter((c) => c.count > 0)}
-          {#if pureWithCounts.length > 0}
-            <div class="flex items-center gap-3 sm:gap-4">
-              {#each pureWithCounts as color}
-                <div class="flex items-center gap-1">
-                  <div
-                    class="w-2 h-2 rounded-full shadow-lg {color.circleColor} {color.shadowColor}"
-                  ></div>
-                  <span
-                    class="font-bold text-white text-sm min-w-[1.5rem] text-right"
-                    >{formatNumber(color.count)}</span
-                  >
-                </div>
-              {/each}
-            </div>
-          {/if}
+        {#if $pureColorsUnlocked && pureWithCounts.length > 0}
+          <div class="flex items-center gap-2 sm:gap-3">
+            <span class="text-xs text-gray-400 min-w-[3rem]">Pure</span>
+            {#each pureWithCounts as color}
+              <div class="flex items-center gap-1">
+                <div
+                  class="w-2 h-2 rounded-full shadow-lg {color.circleColor} {color.shadowColor}"
+                ></div>
+                <span
+                  class="font-bold text-white text-sm min-w-[1.5rem] text-right"
+                  >{formatNumber(color.count)}</span
+                >
+              </div>
+            {/each}
+          </div>
+        {/if}
+
+        <!-- Row 4: Monochrome Colors (visible when unlocked and any owned) -->
+        {#if $advancedColorsUnlocked && monochromeWithCounts.length > 0}
+          <div class="flex items-center gap-2 sm:gap-3">
+            <span class="text-xs text-gray-400 min-w-[3rem]">Mono</span>
+            {#each monochromeWithCounts as color}
+              <div class="flex items-center gap-1">
+                <div
+                  class="w-2 h-2 rounded-full shadow-lg {color.circleColor}"
+                  style="box-shadow: 0 0 8px rgba({color.shadowColor}, 0.5);"
+                ></div>
+                <span
+                  class="font-bold text-white text-sm min-w-[1.5rem] text-right"
+                  >{formatNumber(color.count)}</span
+                >
+              </div>
+            {/each}
+          </div>
+        {/if}
+
+        <!-- Row 5: Gem Colors -->
+        {#if $advancedColorsUnlocked && gemWithCounts.length > 0}
+          <div class="flex items-center gap-2 sm:gap-3">
+            <span class="text-xs text-gray-400 min-w-[3rem]">Gem</span>
+            {#each gemWithCounts as color}
+              <div class="flex items-center gap-1">
+                <div
+                  class="w-2 h-2 rounded-full shadow-lg {color.circleColor}"
+                  style="box-shadow: 0 0 8px rgba({color.shadowColor}, 0.5);"
+                ></div>
+                <span
+                  class="font-bold text-white text-sm min-w-[1.5rem] text-right"
+                  >{formatNumber(color.count)}</span
+                >
+              </div>
+            {/each}
+          </div>
+        {/if}
+
+        <!-- Row 6: Metallic Colors -->
+        {#if $advancedColorsUnlocked && metallicWithCounts.length > 0}
+          <div class="flex items-center gap-2 sm:gap-3">
+            <span class="text-xs text-gray-400 min-w-[3rem]">Metal</span>
+            {#each metallicWithCounts as color}
+              <div class="flex items-center gap-1">
+                <div
+                  class="w-2 h-2 rounded-full shadow-lg {color.circleColor}"
+                  style="box-shadow: 0 0 8px rgba({color.shadowColor}, 0.5);"
+                ></div>
+                <span
+                  class="font-bold text-white text-sm min-w-[1.5rem] text-right"
+                  >{formatNumber(color.count)}</span
+                >
+              </div>
+            {/each}
+          </div>
+        {/if}
+
+        <!-- Row 7: Translucent Colors -->
+        {#if $advancedColorsUnlocked && translucentWithCounts.length > 0}
+          <div class="flex items-center gap-2 sm:gap-3">
+            <span class="text-xs text-gray-400 min-w-[3rem]">Trans</span>
+            {#each translucentWithCounts as color}
+              <div class="flex items-center gap-1">
+                <div
+                  class="w-2 h-2 rounded-full shadow-lg {color.circleColor}"
+                  style="box-shadow: 0 0 8px rgba({color.shadowColor}, 0.5);"
+                ></div>
+                <span
+                  class="font-bold text-white text-sm min-w-[1.5rem] text-right"
+                  >{formatNumber(color.count)}</span
+                >
+              </div>
+            {/each}
+          </div>
+        {/if}
+
+        <!-- Row 8: Celestial Colors -->
+        {#if $advancedColorsUnlocked && celestialWithCounts.length > 0}
+          <div class="flex items-center gap-2 sm:gap-3">
+            <span class="text-xs text-gray-400 min-w-[3rem]">Celest</span>
+            {#each celestialWithCounts as color}
+              <div class="flex items-center gap-1">
+                <div
+                  class="w-2 h-2 rounded-full shadow-lg {color.circleColor}"
+                  style="box-shadow: 0 0 8px rgba({color.shadowColor}, 0.5);"
+                ></div>
+                <span
+                  class="font-bold text-white text-sm min-w-[1.5rem] text-right"
+                  >{formatNumber(color.count)}</span
+                >
+              </div>
+            {/each}
+          </div>
         {/if}
       </div>
 

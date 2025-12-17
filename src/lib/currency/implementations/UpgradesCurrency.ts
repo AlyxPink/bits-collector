@@ -107,6 +107,30 @@ export const TAB_UNLOCK_REQUIREMENTS: Record<string, TabUnlock> = {
 		icon: "🚀",
 		unlockCost: TAB_UNLOCK_CONFIG.breakthroughs
 	},
+	synthesizers: {
+		id: "synthesizers",
+		name: "Synthesizers",
+		icon: "⚗️",
+		unlockCost: TAB_UNLOCK_CONFIG.synthesizers
+	},
+	resonance: {
+		id: "resonance",
+		name: "Resonance",
+		icon: "🔮",
+		unlockCost: TAB_UNLOCK_CONFIG.resonance
+	},
+	infusion: {
+		id: "infusion",
+		name: "Infusion",
+		icon: "🔥",
+		unlockCost: TAB_UNLOCK_CONFIG.infusion
+	},
+	radiance: {
+		id: "radiance",
+		name: "Radiance",
+		icon: "✨",
+		unlockCost: TAB_UNLOCK_CONFIG.radiance
+	},
 };
 
 const DEFAULT_GENERATORS: Record<string, GeneratorUpgrade> = {

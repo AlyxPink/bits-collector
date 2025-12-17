@@ -28,7 +28,11 @@ export type CurrencyType =
 	| "pure-color"      // Pure colors (crimson, emerald, sapphire)
 	| "mixed-color"     // Mixed colors (orange, yellow, etc.)
 	| "composite-color" // Composite colors (complex mixtures)
+	| "advanced-color"  // Advanced colors (multi-resource recipes)
 	| "premium"         // Premium currencies (lumen, lux)
+	| "prestige"        // Prestige currencies (radiance)
+	| "special"         // Special systems (infusion)
+	| "complex"         // Complex systems (resonance)
 	| "statistic"       // Game statistics
 	| "multi-currency"; // Multiple related currencies (pixels: RGB → White)
 

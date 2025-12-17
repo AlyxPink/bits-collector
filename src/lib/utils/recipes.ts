@@ -84,7 +84,7 @@ export function getAutoConverterRecipe(
 	if (converterType === "white") {
 		return getWhiteConversionRecipe();
 	}
-	
+
 	if (converterType === "pure") {
 		switch (targetColor) {
 			case "crimson": return "3R → 1 Crimson";
@@ -93,7 +93,7 @@ export function getAutoConverterRecipe(
 			default: return "";
 		}
 	}
-	
+
 	if (converterType === "mixed") {
 		switch (targetColor) {
 			case "orange": return "2R + 1G → 1 Orange";
@@ -105,6 +105,123 @@ export function getAutoConverterRecipe(
 			default: return "";
 		}
 	}
-	
+
 	return "";
+}
+
+/**
+ * Advanced color recipe interface
+ */
+export interface AdvancedRecipeComponents {
+	// RGB pixels
+	red?: number;
+	green?: number;
+	blue?: number;
+	// Mixed colors
+	orange?: number;
+	yellow?: number;
+	cyan?: number;
+	purple?: number;
+	magenta?: number;
+	lime?: number;
+	// Pure colors
+	crimson?: number;
+	emerald?: number;
+	sapphire?: number;
+	// Monochrome colors
+	ivory?: number;
+	onyx?: number;
+	ash?: number;
+	slate?: number;
+	pearl?: number;
+	// Gem colors
+	amber?: number;
+	amethyst?: number;
+	topaz?: number;
+	jade?: number;
+	garnet?: number;
+	peridot?: number;
+	// Metallic colors
+	gold?: number;
+	silver?: number;
+	bronze?: number;
+	copper?: number;
+	chrome?: number;
+	platinum?: number;
+	// Lumen
+	lumen?: number;
+}
+
+/**
+ * Format advanced color recipe components into a readable string
+ * Handles RGB, mixed colors, pure colors, advanced colors, and lumen
+ * @param components The recipe components
+ * @param separator The separator between components (default: " + ")
+ * @returns Formatted recipe string like "2 Ivory + 1 Pearl + 200☀️"
+ */
+export function formatAdvancedRecipeComponents(
+	components: AdvancedRecipeComponents,
+	separator: string = " + "
+): string {
+	const parts: string[] = [];
+
+	// RGB pixels
+	if (components.red) parts.push(`${components.red}R`);
+	if (components.green) parts.push(`${components.green}G`);
+	if (components.blue) parts.push(`${components.blue}B`);
+
+	// Mixed colors
+	if (components.orange) parts.push(`${components.orange} Orange`);
+	if (components.yellow) parts.push(`${components.yellow} Yellow`);
+	if (components.cyan) parts.push(`${components.cyan} Cyan`);
+	if (components.purple) parts.push(`${components.purple} Purple`);
+	if (components.magenta) parts.push(`${components.magenta} Magenta`);
+	if (components.lime) parts.push(`${components.lime} Lime`);
+
+	// Pure colors
+	if (components.crimson) parts.push(`${components.crimson} Crimson`);
+	if (components.emerald) parts.push(`${components.emerald} Emerald`);
+	if (components.sapphire) parts.push(`${components.sapphire} Sapphire`);
+
+	// Monochrome colors
+	if (components.ivory) parts.push(`${components.ivory} Ivory`);
+	if (components.onyx) parts.push(`${components.onyx} Onyx`);
+	if (components.ash) parts.push(`${components.ash} Ash`);
+	if (components.slate) parts.push(`${components.slate} Slate`);
+	if (components.pearl) parts.push(`${components.pearl} Pearl`);
+
+	// Gem colors
+	if (components.amber) parts.push(`${components.amber} Amber`);
+	if (components.amethyst) parts.push(`${components.amethyst} Amethyst`);
+	if (components.topaz) parts.push(`${components.topaz} Topaz`);
+	if (components.jade) parts.push(`${components.jade} Jade`);
+	if (components.garnet) parts.push(`${components.garnet} Garnet`);
+	if (components.peridot) parts.push(`${components.peridot} Peridot`);
+
+	// Metallic colors
+	if (components.gold) parts.push(`${components.gold} Gold`);
+	if (components.silver) parts.push(`${components.silver} Silver`);
+	if (components.bronze) parts.push(`${components.bronze} Bronze`);
+	if (components.copper) parts.push(`${components.copper} Copper`);
+	if (components.chrome) parts.push(`${components.chrome} Chrome`);
+	if (components.platinum) parts.push(`${components.platinum} Platinum`);
+
+	// Lumen
+	if (components.lumen) parts.push(`${components.lumen}☀️`);
+
+	return parts.join(separator);
+}
+
+/**
+ * Format advanced color recipe with output
+ * @param components The recipe components
+ * @param colorName The name of the resulting color (optional)
+ * @returns Formatted recipe string like "2 Ivory + 100☀️ → Pearl"
+ */
+export function formatAdvancedColorRecipe(
+	components: AdvancedRecipeComponents,
+	colorName?: string
+): string {
+	const recipe = formatAdvancedRecipeComponents(components);
+	return colorName ? `${recipe} → ${colorName}` : recipe;
 }

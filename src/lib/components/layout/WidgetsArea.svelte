@@ -1,6 +1,7 @@
 <script lang="ts">
 import GeneratorIndicator from "$lib/components/upgrades/GeneratorIndicator.svelte";
 import GameStatsWidget from "$lib/components/stats/GameStatsWidget.svelte";
+import ResourceCountersWidget from "$lib/components/stats/ResourceCountersWidget.svelte";
 import PerformanceMetrics from "$lib/components/dev/PerformanceMetrics.svelte";
 </script>
 
@@ -37,13 +38,11 @@ import PerformanceMetrics from "$lib/components/dev/PerformanceMetrics.svelte";
     <PerformanceMetrics />
   </div>
 
-  <!-- Another Future Widget Placeholder -->
-  <div class="bg-black/20 rounded-lg p-4 border border-gray-600/30 opacity-50">
-    <h3 class="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 text-center">
-      More Widgets
+  <!-- Resource Counters Widget -->
+  <div class="bg-black/30 rounded-lg p-4 border border-green-500/30">
+    <h3 class="text-sm font-bold uppercase tracking-wider text-green-400 mb-3 text-center">
+      Resources
     </h3>
-    <div class="text-center text-xs text-gray-500">
-      Coming Soon...
-    </div>
+    <ResourceCountersWidget />
   </div>
 </div>

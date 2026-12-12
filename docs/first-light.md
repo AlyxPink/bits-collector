@@ -1,27 +1,43 @@
 # First Light
 
-This branch implements one stage with eight nodes. The first echo is the stage ending. Play can continue with new builds. Later stages are outside this build. The older [pixel progression notes](progression.md) describe the retired prototype.
+First Light has eight nodes. Choose your first primary, learn to combine the three, and record a build. Then use that build to produce white light in a new run. The older [pixel progression notes](progression.md) describe the retired prototype.
 
-## Lifetime goal
+## Stage goal
 
-The header tracks one billion bits produced across all runs. The first track has nine segments, with endpoints at 10, 100, 1,000 and so on. The first segment starts at zero and the rest each cover a tenfold increase. Hover for the next mark. The footer still points to the next immediate decision.
+Reach **100,000,000,000,000,000 bits** in a single run with an echo playing. The header has 17 logarithmic segments. Each reset clears current bits. Lifetime production remains in statistics. The footer points to the next decision.
 
-The stage ending and lifetime goal can happen in either order. The first recording never depends on hitting one billion. Once both are complete, the header tracks the next power of ten in free play. The game derives this from lifetime production and the recording count, so existing saves keep their progress.
+The first victory opens free play and survives future resets. The game also checks for victory offline. Older saves keep their resources, unlocks and recordings, begin with zero prisms and target the Clock with interest. Reaching the previous lifetime goal does not grant the new victory.
 
 ## Why the opening works this way
 
-The [Prestige Tree analysis](prestige-tree.md) revisits these assumptions after playtesting. Its suggested experiments are design proposals. This page describes the playable build.
+The [Prestige Tree analysis](prestige-tree.md) describes the previous build. This iteration tests whether the best use of an investment changes with the immediate goal. [Strategy simulations](simulation.md) compare policies across all 36 opening orders.
 
 [The Prestige Tree's Booster and Generator definitions](https://github.com/Jacorb90/Prestige-Tree/blob/cec9198c8ce9a5c6d107179871cbe84fab92ae0d/js/layers.js#L281-L897) informed two decisions. Present the whole row so a player can pick by name, then give that choice time to matter. Automate an earlier loop as the next one asks for attention.
 
-First Light starts with a dormant bit. Ignite starts production once. A reset at 8 bits gives one core, enough for a Clock. At 3 bits/s the next 32 bits take about 10.7 seconds. Resetting then buys Momentum. Production starts at 9 bits/s and rises continuously to 18 as the signal reaches 160 bits, about 12.3 seconds later. Timing assumes immediate purchases. Waiting or taking smaller resets is legal.
+First Light starts with a dormant bit. Ignite starts production once. A reset at 8 bits gives one core, enough for a Clock. At 3 bits/s the next 32 bits take about 10.7 seconds. Resetting then buys Momentum. With one Clock level, Momentum raises output from 9 to 18 bits/s as the signal approaches 600. You can push directly or collapse again to invest in more Clock levels. The extra speed can repay the lost progress early on. Later, the next level costs too much time. Collection previews both arrival times. The simulated opening buys through level four and reaches the first color at 50 seconds.
 
-Opening a color cashes in earned cores and resets the current bits to zero. This also applies after a long absence, so players cannot accidentally open a whole row at once. Other stocks and purchases survive. Momentum keeps its current doubling at each primary unlock. Milestones depend on the highest first-generator level reached, even after recording. Automatic purchases buy one first-generator level per second if it costs at most 45% of that node's funds.
+Opening a color banks any earned cores and resets current bits to zero. Other stocks and purchases survive. Momentum keeps its doubling at each primary unlock. Each gate depends on how many branches on the row are already open.
 
 | Row | First | Second | Third |
 | --- | ---: | ---: | ---: |
-| Primary | 160 | 28,000 | 520,000 |
-| Mix | 1,800,000 | 9,300,000 | 85,000,000 |
+| Primary | 600 | 120,000 | 5,000,000 |
+| Mix | 160,000,000 | 3,000,000,000 | 40,000,000,000 |
+
+Milestones depend on each node's highest first-generator level. At the second milestone, Auto can buy one level of that generator every second. Opening the third mix extends Auto to each generator in Collection and RGB. Each purchase must cost at most 45% of the funds remaining at that point. Auto leaves upgrades, routing and recording to the player.
+
+## Returning to Collection
+
+Compound interest turns idle cores into a multiplier of `1 + log10(1 + unspent cores)`. Aim it at the Clock or a single live primary. Spending cores on a generator lowers that multiplier. Once all mixes are open, compare the effect of each target on both bits/s and time to the last required mix. A surge in Blue can increase the score while leaving a shortage of Yellow untouched.
+
+After the first color, five optional prisms appear in order. Each banks outstanding cores and resets only bits. Rebuilding to the previous record pays no duplicate cores. Collection compares time to the next branch with and without a reset at current rates.
+
+| Prism | Bits | Permanent effect |
+| --- | ---: | --- |
+| Refraction | 30,000 | Double live RGB. |
+| Dispersion | 1,500,000 | Multiply interest by 1 + 0.25 per discovery. |
+| Alignment | 50,000,000 | Raise Color match from 40× to 400× the weakest gross primary. |
+| Afterimage | 1,500,000,000 | Each mix boosts its missing primary by twice its input share. A 40% Yellow share gives +80% live Blue. |
+| Exposure | 12,000,000,000 | Double future recording samples. |
 
 ## What feeds what
 
@@ -42,12 +58,28 @@ Experiments are optional. Cross-channel upgrades appear when both sides of the i
 
 ## Recording contract
 
-The first echo requires 1.5 million of **each** mix produced during the run, including amounts already spent. The target grows with later recordings. A full 30-second window of samples is required. The weakest mix determines the shard tier. Waiting for four times the target gives two tiers, nine times gives three.
+The first echo requires 1.5 billion of **each** mix produced during the run, including amounts already spent. The target grows with later recordings. A full 30-second window of samples is required. The weakest mix determines the shard tier. Waiting for four times the target gives two tiers, nine times gives three.
 
 - Record original RGB output including recording modifiers. Playback from earlier loops never enters the recording directly.
-- Keep branches, permanent upgrades, discoveries, peak levels, automation switches, shards, deck modules and up to three recordings. A full deck requires an explicit replacement.
+- Keep branches, prisms, the interest target, permanent upgrades, discoveries, peak levels, automation switches, shards, deck modules and up to three recordings. A full deck requires an explicit replacement.
 - Reset current bits, cores, live color balances, per-run production totals, color and Collection generator levels, loans, read allocation, group size, receipt balances and the sampling window.
 - Play the new recording alongside the rebuilt live channels. Gain starts at 8%. Second deck allows two simultaneous recordings. The remaining two upgrades per color and Collection unlock on the first replay.
+
+Magenta's Live mode applies resonance to live production, which also enters the samples. Recording gives up this live bonus and applies resonance squared to the samples. Tape loop grants both benefits. At ×3 resonance, the choice is ×3 live and ×3 recorded, or ×1 live and ×9 recorded.
+
+## White light
+
+Playback supplies one primary. The other two come from live production. The best of these three products adds bits/s to normal income.
+
+```text
+max(
+  playback R × min(live G, live B),
+  playback G × min(live R, live B),
+  playback B × min(live R, live G)
+)
+```
+
+With 1,000 red playback, 20 live green and 80 live blue, the red pairing adds 20,000 bits/s. Doubling live blue leaves that pairing unchanged. Doubling live green raises it to 40,000. With green playback instead, the same purchase of live green contributes nothing to that pairing. The Echoes panel identifies the current source and limiting primary. Changing the interest target or switching recordings can change both.
 
 ## Where to change things
 

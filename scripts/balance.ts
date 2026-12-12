@@ -7,11 +7,14 @@ import {
 	choose,
 	collapse,
 	cost,
+	echoLimit,
 	fresh,
 	funds,
 	previewEcho,
 	rates,
 	recordEcho,
+	readyCore,
+	refract,
 	unlock,
 	upgrade,
 	type Game,
@@ -20,6 +23,42 @@ import { machines, mixed, nodes, primary, upgrades } from '../src/lib/game/conte
 import { time, fmt } from '../src/lib/game/format';
 
 const marks = (ids: number[]) => ids.map((i) => nodes[i].mark).join('');
+// Compare the reachable outcome of each setting without mutating the run.
+// When mixing for an echo, optimise the slowest ETA instead of points/sec.
+export function bestLens(s: Game) {
+	const value = (lens: number) => {
+		const q = rates({ ...s, lens });
+		return s.open[7] && !s.resets ? -echoLimit(s, q).seconds : q.score;
+	};
+	const previous = value(s.lens);
+	let best = s.lens, current = previous;
+	for (const i of [0, ...primary]) {
+		if (!s.open[i] || i === s.lens) continue;
+		const score = value(i);
+		if (score > current) {
+			best = i;
+			current = score;
+		}
+	}
+	return current - previous > Math.abs(previous) * 0.1 ? best : s.lens;
+}
+
+function randomPurchaser(s: Game, seed: number, route: number[]) {
+	let x = seed;
+	const actions = [0, ...route].flatMap(id => [
+		...machines[id].map((_, k) => () => buy(s, id, k)),
+		...upgrades[id].map((_, k) => () => upgrade(s, id, k)),
+	]);
+	return () => {
+		const pool = actions.slice();
+		while (pool.length) {
+			x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+			const [attempt] = pool.splice(Math.floor(x / 2**32 * pool.length), 1);
+			if (attempt()) return true;
+		}
+		return false;
+	};
+}
 export const orders = (row: number[]) =>
 	row.flatMap((a) => row.filter((b) => b !== a).map((b) => [a, b, ...row.filter((c) => c !== a && c !== b)]));
 
@@ -98,6 +137,10 @@ function tune(s: Game, id: number) {
 		s.route[id - 4] = 40;
 		return 'Input share 40%';
 	}
+	return automate(s, id);
+}
+
+function automate(s: Game, id: number) {
 	if (id < 7 && badge(s, id) >= 2 && !s.auto[id]) {
 		s.auto[id] = true;
 		return 'Auto on';
@@ -139,9 +182,9 @@ function experiment(s: Game, id: number) {
 	}
 }
 
-function decide(s: Game, id: number, smart: boolean) {
+function decide(s: Game, id: number, smart: boolean, shopper = false) {
 	if (smart) {
-		const action = tune(s, id);
+		const action = shopper ? automate(s, id) : tune(s, id);
 		if (action) return action;
 	}
 	for (const [k, [name]] of upgrades[id].entries()) {
@@ -161,14 +204,26 @@ export function simulate(
 	smart = true,
 	mixOrder = mixed,
 	focus = false,
+	options: {
+		randomSeed?: number;
+		finish?: boolean;
+		limit?: number;
+		noLens?: boolean;
+		noPrisms?: boolean;
+		shopper?: boolean;
+		recoverAtRGB?: boolean;
+	} = {},
 ) {
 	if (!Number.isInteger(interval) || interval < 1) throw Error('Expected positive whole seconds');
 	if (focus && !smart) throw Error('Choose either --basic or --focus');
 	const route = [...order, ...mixOrder];
 	const s = fresh();
+	const random = options.randomSeed === undefined ? undefined : randomPurchaser(s, options.randomSeed, route);
+	const deadline = options.limit ?? 14400;
 	const opened: number[] = [];
 	const discoveries = nodes.map(() => 0);
-	let actions = 0,
+	let lastLensCheck = 0,
+		actions = 0,
 		lastAction = 0,
 		longestGap = 0,
 		cursor = 0;
@@ -207,9 +262,20 @@ export function simulate(
 		if (!(target === 8 ? buy(s, 0, 0) : upgrade(s, 0, 0))) throw Error('Unreachable ' + label);
 		action(label);
 	}
+	// Plan three more short collapses before pushing for the branch.
+	// All comparison profiles share this opening.
+	while (s.levels[0][0] < 4) {
+		const price = cost(s, 0, 0);
+		while (readyCore(s) + s.bank[0] < price && s.time < deadline) advance(s, 1);
+		if (!collapse(s)) throw Error('Unreachable opening reset');
+		action('Collapse');
+		if (!buy(s, 0, 0)) throw Error('Unreachable opening Clock');
+		action('Clock');
+	}
 
-	while (s.time < 14400 && s.resets < 2) {
+	while (s.time < deadline && (options.finish ? !s.completed : s.resets < 2)) {
 		advance(s, opened.length ? interval : 1);
+		if (options.finish && s.completed) break;
 		for (const id of route) {
 			if (s.discoveries[id] && !discoveries[id]) {
 				discoveries[id] = s.time;
@@ -224,10 +290,27 @@ export function simulate(
 			continue;
 		}
 		if (!opened.length) continue;
-		if (previewEcho(s).ready && recordEcho(s)) {
+		if ((!options.finish || !s.resets) && previewEcho(s).ready && recordEcho(s)) {
 			action('Echo ' + s.resets);
 			cursor = 7;
 			continue;
+		}
+		if ((smart || random) && !s.resets && !options.noPrisms && refract(s)) {
+			action('Prism ' + s.prisms);
+			continue;
+		}
+		if (random && !(options.recoverAtRGB && opened.length >= 3)) {
+			if (random()) action('Random purchase');
+			continue;
+		}
+		if (smart && s.owned[0][1] && !options.noLens && s.time - lastLensCheck >= 3 * interval) {
+			lastLensCheck = s.time;
+			const lens = bestLens(s);
+			if (lens !== s.lens) {
+				s.lens = lens;
+				action('Interest ' + nodes[lens].name);
+				continue;
+			}
 		}
 		const active = [0, ...route.slice(0, opened.length)];
 		if (s.resets) active.push(7);
@@ -243,7 +326,7 @@ export function simulate(
 		for (let i = 0; i < active.length; i++) {
 			const id = active[cursor++ % active.length];
 			if (exploring && id === latest) continue;
-			const result = decide(s, id, smart);
+			const result = decide(s, id, smart, options.shopper);
 			if (result) {
 				action(nodes[id].mark + ' ' + result);
 				break;
@@ -259,6 +342,8 @@ export function simulate(
 		smart,
 		focus,
 		opened,
+		finished: s.completed ? s.time : 0,
+		prisms: s.prisms,
 		discoveries,
 		early,
 		first: time(first),

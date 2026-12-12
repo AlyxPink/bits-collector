@@ -1,6 +1,6 @@
 # Bits Collector
 
-**First Light** is the playable first stage of a desktop incremental game. Ignite the signal, choose which of three colors to learn first, combine pairs, then record a build and start another one alongside it. The first recording completes the stage. Replays unlock more upgrades and a second playback deck.
+**First Light** is the playable first stage of a desktop incremental game. Ignite the signal, choose which of three colors to learn first, combine pairs, then record a build and start another one alongside it. Build around that recording to produce white light and reach 10¹⁷ current bits with an echo playing. Victory unlocks free play.
 
 ## Run locally
 
@@ -14,6 +14,7 @@ Open [the local preview](http://127.0.0.1:18532/). Vite updates the page as file
 docker --context rootless compose exec preview bun test
 docker --context rootless compose exec preview bun --bun run check
 docker --context rootless compose exec preview bun --bun run build
+docker --context rootless compose exec preview bun scripts/strategy.ts
 docker --context rootless compose exec preview bun run balance --focus
 ```
 

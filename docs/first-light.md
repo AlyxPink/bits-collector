@@ -10,6 +10,8 @@ The stage ending and lifetime goal can happen in either order. The first recordi
 
 ## Why the opening works this way
 
+The [Prestige Tree analysis](prestige-tree.md) revisits these assumptions after playtesting. Its suggested experiments are design proposals. This page describes the playable build.
+
 [The Prestige Tree's Booster and Generator definitions](https://github.com/Jacorb90/Prestige-Tree/blob/cec9198c8ce9a5c6d107179871cbe84fab92ae0d/js/layers.js#L281-L897) informed two decisions. Present the whole row so a player can pick by name, then give that choice time to matter. Automate an earlier loop as the next one asks for attention.
 
 First Light starts with a dormant bit. Ignite starts production once. A reset at 8 bits gives one core, enough for a Clock. At 3 bits/s the next 32 bits take about 10.7 seconds. Resetting then buys Momentum. Production starts at 9 bits/s and rises continuously to 18 as the signal reaches 160 bits, about 12.3 seconds later. Timing assumes immediate purchases. Waiting or taking smaller resets is legal.

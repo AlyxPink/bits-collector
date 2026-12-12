@@ -25,5 +25,6 @@ The build targets Cloudflare. Deploying is a separate step.
 - Use 0 for Collection, R G B Y C M for open colors and E for Echoes. Press ? for help. New branches require a deliberate click.
 - The browser stores progress locally, including up to eight hours of offline production. Export a save from Settings before testing a different build. A private browser window starts a separate game on the same origin.
 - [Stage design and implementation](docs/first-light.md) covers choices, interactions, and the reset contract.
+- [Prestige Tree analysis](docs/prestige-tree.md) examines progression, resets, and strategy across all seven rows, with [reproducible experiments](docs/prestige-tree-experiments.md). Both documents are in French.
 - [Pacing simulations](docs/simulation.md) describes the 36 routes and decision profiles.
 - [Rendering and time](docs/rendering.md) explains the display loop and timing checks.

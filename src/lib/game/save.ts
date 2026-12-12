@@ -36,6 +36,7 @@ export function decode(text: string, now = Date.now()) {
 		if (s.prisms === undefined) s.prisms = 0;
 		if (s.lens === undefined) s.lens = 0;
 		if (s.completed === undefined) s.completed = false;
+		if (s.light === undefined) s.light = 0;
 	}
 	if (s && typeof s === 'object' && s.lent === undefined) s.lent = s.loan > 0;
 	if (s && typeof s === 'object' && s.discoveries === undefined) s.discoveries = fresh().discoveries;

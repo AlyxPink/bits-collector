@@ -164,6 +164,9 @@
 	{@render slider('Drive', s.drive, 5, s.owned[1][0] ? 300 : 200, 2.5, '%', (v) => (s.drive = v))}
 	<div class="line">
 		<span>Heat <b>{fmt(q.heat * 100)}%</b></span>
+		{#if mixed.some(i => s.open[i])}
+			<span title="Less heat leaves more cooling for all three mixes.">Mix cooling <b>{fmt(q.cooling)}</b></span>
+		{/if}
 		<button
 			class="chip"
 			onclick={() => {
@@ -203,6 +206,7 @@
 	{@render slider('Group size', q.size, 1, q.maxSize, 1, '', (v) => (s.size = v))}
 	{#if s.open[3]}
 		{@render slider('Lend cells to Blue', s.loan, 0, q.cells - 1, 1, '', (v) => lend(s, v))}
+		<p class="small">Each loan trades a growing cell for 2 slots and 1 port · {fmt(q.native[2])} B/s</p>
 	{:else}<p class="small">The bars compare production at each group size.</p>{/if}
 {:else if id === 3}
 	<div class="line">
@@ -241,22 +245,44 @@
 			{#if i}+{/if}<b style:color={nodes[input].color}>{nodes[input].mark}</b>
 		{/each}
 		<ArrowRight size={18} /><b style:color={nodes[id].color}>{nodes[id].mark}</b>
-		<span class="spacer"></span><strong>+{fmt(q.flow[id])}/s</strong>
-	</div>
-	{@render slider('Input share', s.route[id - 4], 0, 45, 5, '%', (v) => (s.route[id - 4] = v))}
-	<div class="line muted">
-		<span>Draws {fmt(q.feeds[id - 4])}/s from each before recovery.</span>
-		{#if s.open[7]}<span>{echo.ready ? 'Tier' : 'Echo'} · {mixTime(id)}</span>{/if}
+		<span class="spacer"></span><strong>+{fmt(q.flow[id] * (s.discoveries[4] ? 9 : 3))} bits/s</strong>
 	</div>
 	<div class="line muted">
-		<span>Limited by {nodes[q.gross[pair[0] - 1] <= q.gross[pair[1] - 1] ? pair[0] : pair[1]].name}</span><b>
-			+{fmt(q.flow[id] * (s.discoveries[4] ? 9 : 3))} bits/s
-		</b>
+		<span title="Before input recovery">Draws {fmt(q.feeds[id - 4])}/s each</span>
+		<span>Limited by {nodes[q.gross[pair[0] - 1] <= q.gross[pair[1] - 1] ? pair[0] : pair[1]].name}</span>
+	</div>
+	<div class="mixer" class:timed={s.open[7]}>
+		<div class="mix-row muted">
+			<span>Input share</span><span>Output/s</span>
+			{#if s.open[7]}<span>{echo.ready ? 'Tier' : 'Echo'} ETA</span>{/if}
+		</div>
+		{#each mixed.filter((i) => s.open[i]) as i (i)}
+			<label class="mix-row" style:--tone={nodes[i].color}>
+				<b>{nodes[i].mark}</b><b>{s.route[i - 4]}%</b>
+				<input
+					type="range" min="0" max="45" step="5" value={s.route[i - 4]}
+					aria-label={nodes[i].name + ' input share'}
+					oninput={(evt) => {
+						s.route[i - 4] = evt.currentTarget.valueAsNumber;
+						change();
+					}}
+				/>
+				<b>{fmt(q.flow[i])}</b>
+				{#if s.open[7]}<span>{mixTime(i)}</span>{/if}
+			</label>
+		{/each}
+		<div class="line muted" title="Efficiency = 1 / (1 + (load / cooling)³)">
+			<span>Load {q.load} · Cooling {fmt(q.cooling)}</span>
+			<span class:overloaded={q.load > q.cooling}>Efficiency {fmt(100 * q.efficiency)}%</span>
+		</div>
+		<small>{q.load > q.cooling
+			? 'Overloaded. Reduce input or Red heat, or raise Reclaim.'
+			: 'More input adds load and lowers every mix’s efficiency.'}</small>
 	</div>
 	{#if s.prisms >= 4}
 		{@const other = primary.find((i) => !pair.includes(i))!}
 		<div class="line muted">
-			<span>Afterimage · 2× input share</span>
+			<span>Afterimage · 2× share × efficiency</span>
 			<b style:color={nodes[other].color}>+{fmt((q.afterimage[other - 1] - 1) * 100)}% live {nodes[other].name}</b>
 		</div>
 	{/if}
@@ -277,10 +303,7 @@
 	{:else if id === 5}
 		{@render slider('Reclaim inputs', s.recycle, 0, 100, 5, '%', (v) => (s.recycle = v))}
 		<p class="small">
-			{fmt((0.2 + 0.04 * s.levels[5][1]) * s.recycle + (s.discoveries[5] ? 10 : 0))}% returned · ×{fmt(
-				2 - s.recycle / 100,
-				2,
-			)} cyan
+			{fmt((0.2 + 0.04 * s.levels[5][1]) * s.recycle + (s.discoveries[5] ? 10 : 0))}% returned · ×{fmt(q.cyanYield, 2)} cyan · Reclaim adds cooling
 		</p>
 	{:else}
 		<div class="line">
@@ -360,6 +383,39 @@
 {/if}
 
 <style>
+	.mixer {
+		display: grid;
+		gap: 5px;
+	}
+	.overloaded {
+		color: #ffb286;
+	}
+	@media (max-height: 820px) {
+		.mixer {
+			gap: 3px;
+		}
+	}
+	.mix-row {
+		display: grid;
+		align-items: center;
+		gap: 7px;
+		grid-template-columns: 1ch 3ch minmax(0, 1fr) 8ch;
+		text-align: right;
+		font: 500 13px var(--mono);
+	}
+	.timed .mix-row {
+		grid-template-columns: 1ch 3ch minmax(0, 1fr) 8ch 8ch;
+	}
+	.mix-row.muted span:first-child {
+		grid-column: span 3;
+		text-align: left;
+	}
+	.mix-row b {
+		font: inherit;
+	}
+	.mix-row input {
+		min-width: 0;
+	}
 	.lens {
 		display: flex;
 		gap: 6px;

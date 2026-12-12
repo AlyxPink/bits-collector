@@ -1,4 +1,4 @@
-import { STAGE_GOAL, canOpen, count, gate, previewEcho, readyCore, badge, rates, echoLimit, type Game } from './engine';
+import { STAGE_GOAL, canOpen, count, gate, previewEcho, readyCore, badge, rates, echoLimit, lightBudget, type Game } from './engine';
 import { fmt, time } from './format';
 import { mixed, nodes, pairs, primary, prisms, upgrades } from './content';
 
@@ -99,6 +99,9 @@ export function goal(s: Game, q = rates(s)) {
 			id: experiment ?? 0,
 		};
 	}
+	const lumens = lightBudget(s).available;
+	if (lumens)
+		return { label: `${lumens} shared ${lumens === 1 ? 'lumen' : 'lumens'} · Choose a permanent upgrade in Collection or any color.`, id: 7 };
 	if (s.completed)
 		return { label: 'Free play · Try a different recording or push your best signal.', id: 7 };
 	if (s.resets) {
@@ -125,7 +128,7 @@ export function goal(s: Game, q = rates(s)) {
 	const [a, b] = pairs[id - 4];
 	const limit = q.gross[a - 1] <= q.gross[b - 1] ? a : b;
 	const eta = Number.isFinite(seconds) ? estimate(seconds) + ' left' : 'stalled';
-	const routeHint = s.route[id - 4] < 45 ? ' or raise Input share' : '';
+	const routeHint = q.load > q.cooling ? ' or lower the load on other mixes' : ' or rebalance shares';
 	return {
 		label: `Echo needs ${fmt(echo.goal)} of each mix. ${mix} · ${eta}. Boost ${nodes[limit].name}${routeHint}.`,
 		id,

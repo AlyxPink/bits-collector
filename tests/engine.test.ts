@@ -192,6 +192,8 @@ describe('Discoveries', () => {
 		expect(revealed(s, 5, 2)).toBe(true);
 		expect(upgrade(s, 1, 4)).toBe(false);
 		s.resets = 1;
+		expect(upgrade(s, 1, 4)).toBe(false);
+		s.light = 1e12;
 		expect(upgrade(s, 1, 4)).toBe(true);
 	});
 	test('primary experiments require actual tuning and keep rewarding a different build', () => {
@@ -336,12 +338,13 @@ describe('Channel interactions', () => {
 		const q = rates(s);
 		for (let i = 1; i <= 3; i++) expect(q.flow[i]).toBeGreaterThanOrEqual(q.gross[i - 1] * 0.1 - 1e-10);
 		expect(q.feeds[0]).toBeCloseTo(0.3 * 0.45);
-		expect(q.flow[6]).toBeCloseTo(0.45);
+		expect(q.flow[6]).toBeCloseTo(0.45 * q.efficiency);
 	});
 	test('all purchases are finite, unique upgrades cannot be rebought, automation keeps a reserve', () => {
 		const s = rig();
 		s.resets = 1;
 		s.cores = 1e40;
+		s.light = 1e40;
 		for (let i = 0; i < machines.length; i++) {
 			s.bank[i] = 1e40;
 			for (let j = 0; j < machines[i].length; j++) {

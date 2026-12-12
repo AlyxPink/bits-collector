@@ -4,6 +4,7 @@ Run these commands from the repository root with the preview service running.
 
 ```sh
 docker --context rootless compose exec preview bun scripts/strategy.ts
+docker --context rootless compose exec preview bun scripts/mixers.ts
 docker --context rootless compose exec preview bun scripts/balance.ts
 docker --context rootless compose exec preview bun scripts/balance.ts --trace --route=GBRMYC
 docker --context rootless compose exec preview bun scripts/balance.ts --interval=3
@@ -18,7 +19,7 @@ The strategy script runs through victory. The balance script runs through the se
 1. Start a fresh save and ignite. Check the first two resets once per second. Collect at 8 bits for Clock and 32 bits for Momentum, spending the cores immediately each time. Collect the price of each of the next three Clock levels in separate runs. Push for the first color at level four.
 2. After buying the first color, take one decision every eight seconds. `--interval=N` changes the cadence to any positive whole number of seconds. The game advances normally between decisions, including automatic purchases.
 3. Open the next channel in the selected order as soon as the engine allows it. Record an echo as soon as the engine considers it ready. Before the first recording, take an available prism. Check interest at most every third decision. Change targets for more than a 10% gain in bits/s, or a 10% reduction in the slowest mix ETA when preparing the first echo. Otherwise rotate among open panels until a legal action succeeds. The newest panel gets the first visit.
-4. Try one adjustment on that panel. Red tests high drive for heat, then returns to peak output. Green compares group sizes and tries to complete its discovery. Blue assigns about a quarter of capacity to the dictionary and enables receipt processing. Mixes increase their input share, focus the weakest primary, reclaim inputs or switch resonance modes. Enable automation once earned.
+4. Try one adjustment on that panel. Red tests high drive for heat, then returns to peak output. Green compares group sizes and tries to complete its discovery. Blue assigns about a quarter of capacity to the dictionary and enables receipt processing. Mixes focus the weakest primary, reclaim inputs or switch resonance modes. With all mixes open before the first echo, compare the slowest ETA every third opportunity. Adjust one share or Reclaim for at least 10% improvement. Keep a minimum 5% share on each mix and preserve Reclaim until the discovery is complete. Enable automation once earned.
 5. If no adjustment is due, try the first affordable visible upgrade, then the cheapest available generator. Use bulk purchases only on colors with the appropriate milestone. Preserve a reserve by buying individual Clock or Bus levels only when the price is at most 45% of current cores. Deck modules are always individual purchases.
 
 `--basic` skips prisms, interest targeting and step 4, leaving sliders and automation at their defaults. Compare it with the same route and cadence to estimate the benefit of interacting with controls.
@@ -57,6 +58,32 @@ Use either `--basic` or `--focus` in a run. All profiles call the real engine fo
 | shopperLens | Add only interest targeting to shopper. |
 | random | Take prisms and make one random legal unit purchase or upgrade when possible. No Auto or tuning. Five deterministic seeds per order. |
 | recover | Start as random with seed 1. Switch to focused after all three primaries open, keeping the same save. |
+
+### Shared cooling and lumens
+
+These are median times from ignition. A dash means no run reached the milestone before the cutoff.
+
+| Policy | Interval | First echo | Win | Wins |
+| --- | ---: | ---: | ---: | ---: |
+| focused | 1 s | 7m 19s | 8m 20s | 36/36 |
+| fixedLens | 1 s | 12m 45s | 14m 17s | 36/36 |
+| skipPrisms | 1 s | 17m 45s | 21m 24s | 36/36 |
+| shopper | 1 s | — | — | 0/36 |
+| shopperLens | 1 s | 29m 20s (3/36) | — | 0/36 |
+| random | 1 s | — | — | 0/180 |
+| recover | 1 s | 14m 22s | 15m 19s | 36/36 |
+| focused | 3 s | 12m 11s | 13m 44s | 36/36 |
+| focused | 8 s | 25m 06s | 28m 34s | 36/36 |
+
+The focused one-second runs received their first three lumens at median times of 9, 17 and 37 seconds after recording. All 36 reached victory with three lumens earned. The recovery runs took a median 5m 30s to win after changing strategy. The eight-second focused runs still completed every experiment before the following opening or the first echo.
+
+### Controlled mixer trial
+
+[The fixture](../scripts/mixers.ts) measures the smallest of the three amounts produced in 60 seconds, the quantity the echo checks. It holds machines, purchases and discoveries constant. Both strategies aim interest at Green for 30 seconds, then Red for 30 seconds. Strong Blue can supply either partner. This creates a window for Cyan followed by a window for Magenta.
+
+1. Evaluate all 10 × 10 × 10 × 21 legal settings for Yellow, Cyan, Magenta and Reclaim. Rates are constant within each half. Replay the best fixed combination on the engine clock to verify the calculation.
+2. Start the adaptive run at 10%, 25%, 5% and 50%. Starting one second after the switch, change one setting each second. Reduce Cyan to 5%, raise Reclaim to 95%, raise Yellow to 25%, then Magenta to 15%.
+3. All sliders at maximum produced 2,269 units of the limiting mix. The best fixed setting (15%, 20%, 10%, 65%) produced 32,478. The adaptive run produced 43,582, a 34% increase. This is one controlled example of an opportunity to retune. The search covers mixer settings only, with the same interest schedule on both sides. A full campaign may offer different opportunities.
 
 ### First white light iteration · 1728770
 

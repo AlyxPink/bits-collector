@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { bestLens } from '../scripts/balance';
 import { median, play, routes } from '../scripts/strategy';
+import { mixerTrial } from '../scripts/mixers';
 import { mixed, prisms } from '../src/lib/game/content';
 import {
 	STAGE_GOAL, WINDOW, advance, awaken, buy, collapse, cost, echoLimit, fresh, gate, previewEcho,
-	rates, readyCore, recordEcho, refract, timeToSignal, toggleLoop, upgrade,
+	rates, readyCore, recordEcho, refract, timeToSignal, toggleLoop, upgrade, lightBudget, lend,
 } from '../src/lib/game/engine';
 import { goal, scoreGoal } from '../src/lib/game/goals';
 import { decode, encode } from '../src/lib/game/save';
@@ -79,6 +80,46 @@ describe('When to reset', () => {
 });
 
 describe('Choosing the next investment', () => {
+	test('a loan can free a read bottleneck and costs real groups', () => {
+		const s = spectrum();
+		s.levels[2][0] = 4;
+		s.size = 2;
+		s.dict = 1;
+		const idle = rates(s);
+		lend(s, 1);
+		const lent = rates(s);
+		expect(lent.ceiling).toBe(32);
+		expect(lent.native[2]).toBeGreaterThan(idle.native[2]);
+		expect(lent.native[1]).toBeLessThan(idle.native[1]);
+	});
+
+	test('Reclaim has an interior optimum that moves with load, and Red competes for cooling', () => {
+		const s = spectrum();
+		s.levels[5][1] = 15;
+		function bestReclaim(share: number) {
+			s.route.fill(share);
+			const yields = Array.from({ length: 21 }, (_, k) => rates({ ...s, recycle: k * 5 }).flow[5]);
+			return yields.indexOf(Math.max(...yields)) * 5;
+		}
+		const low = bestReclaim(10);
+		const high = bestReclaim(30);
+		expect(low).toBeGreaterThan(0);
+		expect(high).toBeGreaterThan(low + 10);
+		expect(high).toBeLessThan(100);
+		const cool = rates(s);
+		s.drive = 200;
+		expect(rates(s).cooling).toBeLessThan(cool.cooling);
+		expect(rates(s).flow[5]).toBeLessThan(cool.flow[5]);
+	});
+
+	test('retuning through a change in interest beats the best of 21,000 fixed mixer settings', () => {
+		const trial = mixerTrial();
+		expect(trial.combinations).toBe(21000);
+		expect(trial.fixed).toBeCloseTo(trial.best);
+		expect(trial.adaptive).toBeGreaterThan(trial.fixed * 1.2);
+		expect(trial.fixed).toBeGreaterThan(trial.maxed);
+	});
+
 	test('highest score and fastest recording call for different uses of the same cores', () => {
 		const s = spectrum();
 		s.made[5] = s.made[6] = previewEcho(s).goal;
@@ -98,8 +139,10 @@ describe('Choosing the next investment', () => {
 		const before = rates(s);
 		s.route[0] = 45;
 		const after = rates(s);
-		expect(after.native[2] / before.native[2]).toBeCloseTo(1.9 / 1.4);
-		expect(after.native.slice(0, 2)).toEqual(before.native.slice(0, 2));
+		expect(after.native[2] / before.native[2]).toBeCloseTo(
+			(1 + 0.9 * after.efficiency) / (1 + 0.4 * before.efficiency),
+		);
+		expect(after.native[0]).toBeLessThan(before.native[0]);
 		expect(after.flow[1]).toBeLessThan(before.flow[1]);
 	});
 
@@ -138,6 +181,31 @@ describe('Choosing the next investment', () => {
 });
 
 describe('One run with an echo', () => {
+	test('white light buys a choice across nodes, separate from every local stock and deck shards', () => {
+		const s = spectrum();
+		s.resets = 1;
+		s.bank.fill(1e30);
+		for (let node = 0; node < 7; node++)
+			for (const k of [4, 5]) expect(upgrade(s, node, k)).toBe(false);
+		expect(upgrade(s, 7, 5)).toBe(true);
+		expect(lightBudget(s).available).toBe(0);
+		s.light = 1e12 - 1;
+		s.loops = [{ id: 1, duration: 30, native: [1e4, 1, 1] }];
+		s.active = [1];
+		const restored = decode(encode(s, 0), 1000).game;
+		expect(lightBudget(restored).available).toBe(1);
+		expect(upgrade(restored, 5, 5)).toBe(true);
+		expect(upgrade(restored, 2, 4)).toBe(false);
+		expect(lightBudget(restored)).toEqual({ available: 0, next: 1e14 });
+		restored.light = 1e14;
+		expect(upgrade(restored, 2, 4)).toBe(true);
+		const legacy = JSON.parse(encode(restored, 0));
+		delete legacy.game.light;
+		const migrated = decode(JSON.stringify(legacy), 0).game;
+		expect(migrated.owned[5][5]).toBe(true);
+		expect(lightBudget(migrated)).toEqual({ available: 0, next: 1e16 });
+	});
+
 	test('current bits reset, lifetime bits persist, neither wins without playback', () => {
 		const s = fresh();
 		expect(scoreGoal(s)).toEqual({ total: 0, target: STAGE_GOAL, progress: 0, reached: false });
@@ -178,7 +246,7 @@ describe('One run with an echo', () => {
 	test('legacy saves keep progress and invalid prism or lens values are rejected', () => {
 		const s = spectrum();
 		const data = JSON.parse(encode(s, 0));
-		for (const key of ['prisms', 'lens', 'completed']) delete data.game[key];
+		for (const key of ['prisms', 'lens', 'completed', 'light']) delete data.game[key];
 		expect(decode(JSON.stringify(data), 0).game).toEqual(s);
 		for (const bad of [{lens: 4}, {prisms: 1.5}, {prisms: prisms.length + 1}])
 			expect(() => decode(encode({...s, ...bad}, 0), 0)).toThrow();
@@ -193,6 +261,10 @@ describe('Campaign simulations', () => {
 			expect(run.finished).toBeGreaterThan(run.firstSeconds + 20);
 			expect(run.firstSeconds - run.opened[5]).toBeGreaterThan(10);
 			expect(run.longestGap).toBeLessThan(30);
+			expect(run.lumenTimes).toHaveLength(3);
+			expect(run.lumenTimes[0]).toBeGreaterThan(5);
+			expect(run.lumenTimes[1] - run.lumenTimes[0]).toBeGreaterThan(3);
+			expect(run.lumenTimes[2] - run.lumenTimes[1]).toBeGreaterThan(3);
 		}
 		const finish = median(active.map(r => r.finished));
 		for (const policy of ['fixedLens', 'skipPrisms'] as const) {

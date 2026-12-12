@@ -19,7 +19,7 @@ import {
 	upgrade,
 	type Game,
 } from '../src/lib/game/engine';
-import { machines, mixed, nodes, primary, upgrades } from '../src/lib/game/content';
+import { lightThresholds, machines, mixed, nodes, primary, upgrades } from '../src/lib/game/content';
 import { time, fmt } from '../src/lib/game/format';
 
 const marks = (ids: number[]) => ids.map((i) => nodes[i].mark).join('');
@@ -133,11 +133,42 @@ function tune(s: Game, id: number) {
 			}
 		}
 	}
-	if (mixed.includes(id) && s.route[id - 4] !== 40) {
-		s.route[id - 4] = 40;
-		return 'Input share 40%';
-	}
 	return automate(s, id);
+}
+
+// Inspect the displayed ETAs one slider at a time. Leave enough input to
+// keep the generators on the other two nodes running.
+function tuneMixer(s: Game) {
+	const eta = (trial: Game) => echoLimit(trial, rates(trial)).seconds;
+	let best = eta(s) * 0.9;
+	let move: (() => string) | undefined;
+	for (const i of mixed) {
+		const route = s.route.slice();
+		for (let share = 5; share <= 45; share += 5) {
+			route[i - 4] = share;
+			const time = eta({ ...s, route });
+			if (time < best) {
+				best = time;
+				move = () => {
+					s.route[i - 4] = share;
+					return nodes[i].name + ' share ' + share + '%';
+				};
+			}
+		}
+	}
+	if (s.discoveries[5]) {
+		for (let recycle = 0; recycle <= 100; recycle += 5) {
+			const time = eta({ ...s, recycle });
+			if (time < best) {
+				best = time;
+				move = () => {
+					s.recycle = recycle;
+					return 'Reclaim ' + recycle + '%';
+				};
+			}
+		}
+	}
+	return move?.();
 }
 
 function automate(s: Game, id: number) {
@@ -221,8 +252,10 @@ export function simulate(
 	const random = options.randomSeed === undefined ? undefined : randomPurchaser(s, options.randomSeed, route);
 	const deadline = options.limit ?? 14400;
 	const opened: number[] = [];
+	const lumenTimes: number[] = [];
 	const discoveries = nodes.map(() => 0);
 	let lastLensCheck = 0,
+		lastMixCheck = 0,
 		actions = 0,
 		lastAction = 0,
 		longestGap = 0,
@@ -275,6 +308,7 @@ export function simulate(
 
 	while (s.time < deadline && (options.finish ? !s.completed : s.resets < 2)) {
 		advance(s, opened.length ? interval : 1);
+		while (s.light >= lightThresholds[lumenTimes.length]) lumenTimes.push(s.time - s.firstEcho);
 		if (options.finish && s.completed) break;
 		for (const id of route) {
 			if (s.discoveries[id] && !discoveries[id]) {
@@ -313,6 +347,14 @@ export function simulate(
 			}
 		}
 		const active = [0, ...route.slice(0, opened.length)];
+		if (smart && !options.shopper && s.open[7] && !s.resets && s.time - lastMixCheck >= interval * 3) {
+			lastMixCheck = s.time;
+			const move = tuneMixer(s);
+			if (move) {
+				action(move);
+				continue;
+			}
+		}
 		if (s.resets) active.push(7);
 		const latest = route[opened.length - 1];
 		const exploring = focus && !s.resets && !s.discoveries[latest];
@@ -342,6 +384,7 @@ export function simulate(
 		smart,
 		focus,
 		opened,
+		lumenTimes,
 		finished: s.completed ? s.time : 0,
 		prisms: s.prisms,
 		discoveries,

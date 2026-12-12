@@ -10,6 +10,7 @@ import {
 	channelGates,
 	mixerGates,
 	prisms,
+	lightThresholds,
 } from './content';
 
 const vector = () => nodes.map(() => 0);
@@ -32,6 +33,7 @@ export function fresh() {
 		prisms: 0,
 		lens: 0,
 		completed: false,
+		light: 0,
 		cores: 0,
 		open: nodes.map((_, i) => i === 0),
 		bank: vector(),
@@ -209,10 +211,23 @@ export function rates(s: Game) {
 	const interest = (1 + Math.log10(1 + s.bank[0])) *
 		(s.prisms >= 2 ? 1 + 0.25 * s.discoveries.filter(Boolean).length : 1);
 	const lens = (id: number) => base[1] && s.lens === id ? interest : 1;
+	const emitters = 1 + red[0] + (e[1] ? 8 : 0);
+	const peak = 1 + 0.025 * Math.min(red[1], r[0] ? 36 : 12);
+	const p = s.drive / 100,
+		x = p / peak;
+	const split = r[4] && s.split ? 0.5 : 0;
+	const heat = s.open[1] ? ((1 - split) * x * x) / (1 + x * x) + split * 0.5 : 0;
+	// Each mixer draws from its own pair but heats the same loop. Above
+	// capacity, opening another valve can reduce even its own throughput.
+	const load = mixed.reduce((sum, id) => sum + (s.open[id] ? s.route[id - 4] : 0), 0);
+	const recovery = s.open[5] ? (0.2 + cy[1] * 0.04) * s.recycle / 100 : 0;
+	const cooling = (39 - 24 * heat + 55 * recovery) * (c[5] ? 1.5 : 1);
+	const efficiency = 1 / (1 + (load / cooling) ** 3);
+	const cyanYield = 2 - 1.8 * (s.recycle / 100) ** 2;
 	// Yellow feeds Blue, Cyan feeds Red and Magenta feeds Green.
 	const afterimage = primary.map((i) => {
 		const mix = [5, 6, 4][i - 1];
-		return s.prisms >= 4 && s.open[mix] ? 1 + s.route[mix - 4] / 50 : 1;
+		return s.prisms >= 4 && s.open[mix] ? 1 + efficiency * s.route[mix - 4] / 50 : 1;
 	});
 	const boost =
 		(s.prisms >= 1 ? 2 : 1) *
@@ -226,12 +241,6 @@ export function rates(s: Game) {
 		s.open[i] ? boost * lens(i) * afterimage[i - 1] *
 			(1 + brass * (s.target === i ? 1 : y[1] ? 0.2 : 0)) * (badges[i] === 3 ? 2 : 1) : 0;
 
-	const emitters = 1 + red[0] + (e[1] ? 8 : 0);
-	const peak = 1 + 0.025 * Math.min(red[1], r[0] ? 36 : 12);
-	const p = s.drive / 100,
-		x = p / peak;
-	const split = r[4] && s.split ? 0.5 : 0;
-	const heat = s.open[1] ? ((1 - split) * x * x) / (1 + x * x) + split * 0.5 : 0;
 	const redRate =
 		amp(1) *
 		emitters *
@@ -254,7 +263,7 @@ export function rates(s: Game) {
 	const partition = (n: number, v: number) => memory(n, v, codec, b[0], b[3], local);
 	const left = local ? partition(Math.floor(capacity / 2), Math.floor(d / 2)) : partition(capacity, d);
 	const right = local ? partition(Math.ceil(capacity / 2), Math.ceil(d / 2)) : { reads: 0, data: 0 };
-	const ceiling = 8 * (1 + bl[2] + (e[3] ? 1 : 0)) ** 2 + (b[1] ? left.data + right.data : 0);
+	const ceiling = 8 * (1 + bl[2] + s.loan + (e[3] ? 1 : 0)) ** 2 + (b[1] ? left.data + right.data : 0);
 	const potential = (left.reads + right.reads) * (m[1] ? 1 + 0.05 * harmonics : 1);
 	const rawBlue = Math.min(ceiling, potential) * amp(3);
 	const free = b[5] ? Math.max(0, potential - ceiling) * amp(3) : 0;
@@ -274,7 +283,7 @@ export function rates(s: Game) {
 		(r[5] ? 1 + heat * 0.5 : 1) *
 		(m[4] ? live : 1) *
 		(e[5] ? 3 : 1) *
-		(c[5] && s.recycle === 100 ? 1.5 : 1);
+		efficiency;
 	const yieldMix = [
 		(y[0] ? 2 : 1) *
 			(base[5] ? 2 ** Math.min(3, Math.floor(clock[0] / 10)) : 1) *
@@ -284,12 +293,12 @@ export function rates(s: Game) {
 			(1 + 0.22 * coils) *
 			(y[2] ? 1 + sockets * 0.1 : 1) *
 			(m[3] ? 1 + ma[1] * 0.25 : 1) *
-			(2 - s.recycle / 100),
+			cyanYield,
 		(m[0] ? 2 : 1) * (y[3] && sockets >= 5 ? 2 : 1),
 	];
 	const feeds = pairs.map(([a, b], i) => {
 		const amount = s.open[i + 4] ? (Math.min(gross[a - 1], gross[b - 1]) * s.route[i]) / 100 : 0;
-		const recovered = i === 1 ? ((0.2 + cy[1] * 0.04) * s.recycle) / 100 : 0;
+		const recovered = i === 1 ? recovery : 0;
 		flow[a] -= amount * (1 - recovered - (s.discoveries[5] ? 0.1 : 0) - (i === 0 && c[4] ? 0.1 : 0));
 		flow[b] -= amount * (1 - recovered - (s.discoveries[5] ? 0.1 : 0));
 		flow[i + 4] = amount * yieldMix[i] * mixedAmp * (badges[i + 4] === 3 ? 2 : 1);
@@ -332,6 +341,10 @@ export function rates(s: Game) {
 	const tape = m[5] ? resonance : s.record ? resonance ** 2 : 1;
 	const print = tape * (y[5] ? 1 + sockets * 0.01 : 1) * (s.prisms >= 5 ? 2 : 1);
 	return {
+		load,
+		cooling,
+		efficiency,
+		cyanYield,
 		white,
 		whiteSource,
 		whiteLimit,
@@ -455,9 +468,22 @@ export function revealed(s: Game, id: number, k: number) {
 			return s.resets > 0;
 	}
 }
-export function upgrade(s: Game, id: number, k: number) {
+export const usesLumen = (id: number, k: number) => id < 7 && k >= 4;
+export function lightBudget(s: Game) {
+	const earned = lightThresholds.filter(threshold => s.light >= threshold).length;
+	let spent = 0;
+	for (let i = 0; i < 7; i++)
+		for (let k = 4; k < 6; k++) if (s.owned[i][k]) spent++;
+	return { available: Math.max(0, earned - spent), next: lightThresholds[Math.max(earned, spent)] };
+}
+export function canUpgrade(s: Game, id: number, k: number) {
 	if (!s.open[id] || s.owned[id][k] || !upgrades[id]?.[k] || !revealed(s, id, k)) return false;
-	if (!spend(s, id, upgrades[id][k][2])) return false;
+	return (usesLumen(id, k) ? lightBudget(s).available : funds(s, id)) >= upgrades[id][k][2];
+}
+export function upgrade(s: Game, id: number, k: number) {
+	if (!canUpgrade(s, id, k)) return false;
+	// Lumen spending is derived from installed upgrades, including old saves.
+	if (!usesLumen(id, k) && !spend(s, id, upgrades[id][k][2])) return false;
 	s.owned[id][k] = true;
 	return true;
 }
@@ -560,6 +586,7 @@ function tick(s: Game, dt: number, finishReceipt = false) {
 				: gap + (dt - untilFull) * (q.score + q.slope * gap);
 	}
 	s.bits = s.bits.add(earned);
+	s.light += q.white * dt;
 	if (!s.completed && q.white > 0 && s.bits.gte(STAGE_GOAL)) s.completed = true;
 	s.lifetime = s.lifetime.add(earned);
 	s.best = s.best.max(s.bits);

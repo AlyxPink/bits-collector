@@ -70,7 +70,7 @@ export const prisms = [
 	{ cost: 30_000, name: 'Refraction', effect: 'Double live RGB.' },
 	{ cost: 1_500_000, name: 'Dispersion', effect: 'Each discovery adds 25% to the interest multiplier.' },
 	{ cost: 50_000_000, name: 'Alignment', effect: 'Multiply the Color match bonus by 10.' },
-	{ cost: 1.5e9, name: 'Afterimage', effect: 'Each mix boosts its missing primary by twice its input share.' },
+	{ cost: 1.5e9, name: 'Afterimage', effect: 'Each mix boosts its missing primary by twice its effective share.' },
 	{ cost: 12e9, name: 'Exposure', effect: 'Double new recording samples.' },
 ];
 
@@ -112,7 +112,10 @@ export const machines: Machine[][] = [
 	],
 ];
 
-// First four are discoverable on the first run, last two reshape the next build.
+// The final two upgrades on nodes 0–6 use a shared lumen budget.
+export const lightThresholds = [
+	1e12, 1e14, 1e16, 2e17, 4e17, 8e17, 1.6e18, 3.2e18, 6.4e18, 1.28e19, 2.56e19, 5.12e19, 1.024e20, 2.048e20,
+];
 export type Upgrade = [name: string, effect: string, cost: number];
 export const upgrades: Upgrade[][] = [
 	[
@@ -124,24 +127,24 @@ export const upgrades: Upgrade[][] = [
 		['Compound interest', 'Aim 1 + log₁₀(1 + unspent cores) at the Clock or one live color.', 6],
 		['Color match', 'Gain 40× your lowest RGB rate as extra bits/s.', 16],
 		['Feedback', 'Each milestone adds 5% to live RGB.', 35],
-		['Afterglow', '+15% live RGB per echo ever recorded, up to +150%.', 60],
-		['Golden clock', 'Double yellow every 10 Clock levels, up to ×8.', 120],
+		['Afterglow', '+15% live RGB per echo ever recorded, up to +150%.', 1],
+		['Golden clock', 'Double yellow every 10 Clock levels, up to ×8.', 1],
 	],
 	[
 		['Overdrive', 'Allow up to 300% Drive and a 190% peak.', 28],
 		['Heat exchange', '+6% green every 5 Emitter levels.', 140],
 		['Chromatic debt', 'Every 10 Emitter levels give Blue 2 free slots.', 680],
 		['Crossflow', 'Each heat sink also adds 6% red.', 2200],
-		['Split rail', 'Let half your emitters stay at peak Drive as you adjust the rest.', 6500],
-		['Eternal flame', 'Every 2% heat adds 1% to all mixes.', 24000],
+		['Split rail', 'Let half your emitters stay at peak Drive as you adjust the rest.', 1],
+		['Eternal flame', 'Every 2% heat adds 1% to all mixes.', 1],
 	],
 	[
 		['Budding', 'Single cells also produce when you grow larger groups.', 12],
 		['Symbiosis', 'Even-sized groups yield twice as much.', 44],
 		['Thermotropism', 'Each extra cell adds Red’s heat % to group output.', 160],
 		['Mixed culture', 'Also grow groups one size below your setting.', 900],
-		['Grafting', 'Each cell lent to Blue adds 15% red.', 4500],
-		['Mirror colony', 'Also grow the cells left over as a group. Count each size once.', 22000],
+		['Grafting', 'Each cell lent to Blue adds 15% red.', 1],
+		['Mirror colony', 'Also grow the cells left over as a group. Count each size once.', 1],
 	],
 	[
 		['Inline headers', 'The first dictionary slot also holds data.', 42],
@@ -151,33 +154,33 @@ export const upgrades: Upgrade[][] = [
 		[
 			'Local dictionaries',
 			'Spend 1 slot to split memory. Each half gets 2 free entries, up to 4 total per half.',
-			7600,
+			1,
 		],
-		['Cold storage', 'Reads above the limit process receipts for free.', 26000],
+		['Cold storage', 'Reads above the limit process receipts for free.', 1],
 	],
 	[
 		['First weld', 'Double yellow yield.', 30],
 		['Flywheel', 'The other two colors get 20% of your focus bonus.', 110],
 		['Brass filings', '+10% cyan per socket.', 360],
 		['Tuning fork', 'Double magenta while you have 5 or more sockets.', 1400],
-		['Solar furnace', 'Every 1% heat adds 2% yellow.', 5600],
-		['Alloy seal', '+1% recording strength per socket.', 20000],
+		['Solar furnace', 'Every 1% heat adds 2% yellow.', 1],
+		['Alloy seal', '+1% recording strength per socket.', 1],
 	],
 	[
 		['Gravity feed', 'Double cyan yield.', 30],
 		['Root feed', '+8% green per coil.', 110],
 		['Fast refunds', 'Blue processes red receipts twice as fast.', 360],
 		['Pulse valve', 'Every 4 coils give Magenta a free harmonic.', 1400],
-		['Closed loop', 'Recover an extra 10% of the red used by Yellow.', 5600],
-		['Stillwater', 'Set Reclaim to 100% for ×1.5 on all mixes.', 20000],
+		['Closed loop', 'Recover an extra 10% of the red used by Yellow.', 1],
+		['Stillwater', 'Increase shared cooling capacity by 50%.', 1],
 	],
 	[
 		['Hot wire', 'Double magenta yield.', 30],
 		['Deep freeze', '+5% blue reads per harmonic, before the limit.', 110],
 		['Duet', '+12% yellow per harmonic.', 360],
 		['Crossfeed', '+25% cyan per overtone.', 1400],
-		['Sideband', 'Your live RGB amplifier also boosts all mixes.', 5600],
-		['Tape loop', 'Amplify live RGB and your recording at the same time.', 20000],
+		['Sideband', 'Your live RGB amplifier also boosts all mixes.', 1],
+		['Tape loop', 'Amplify live RGB and your recording at the same time.', 1],
 	],
 	[
 		['Second deck', 'Play two different recordings together.', 2],

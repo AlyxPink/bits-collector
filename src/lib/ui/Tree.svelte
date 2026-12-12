@@ -8,10 +8,10 @@
 		canOpen,
 		count,
 		gate,
-		funds,
+		canUpgrade,
+		lightBudget,
 		previewEcho,
 		readyCore,
-		revealed,
 	} from '../game/engine';
 	import { nodes, mixed, primary, prisms, upgrades } from '../game/content';
 	import { fmt, live } from '../game/format';
@@ -63,6 +63,7 @@
 				],
 	);
 	const echo = $derived(previewEcho(s));
+	const lumens = $derived(lightBudget(s).available);
 	function visible(i: number) {
 		return i !== 7 || s.open[7];
 	}
@@ -70,13 +71,13 @@
 		return (
 			(i === 7 && echo.ready) ||
 			(i === 0 && (prismReady || (!count(s, primary) && readyCore(s) > 0))) ||
-			upgrades[i].some(([, , cost], k) => revealed(s, i, k) && !s.owned[i][k] && funds(s, i) >= cost)
+			upgrades[i].some((_, k) => (i === 7 || k < 4) && canUpgrade(s, i, k))
 		);
 	}
 </script>
 
 <section class="map dots" aria-label="Channel map">
-	<div class="map-tag"><span class="live"></span> FIRST LIGHT</div>
+	<div class="map-tag"><span class="live"></span> FIRST LIGHT{#if lumens} · {lumens} SHARED {lumens === 1 ? 'LUMEN' : 'LUMENS'}{/if}</div>
 	<div class="network">
 		<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
 			{#each wires as [a, b, path]}

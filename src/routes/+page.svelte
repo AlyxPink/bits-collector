@@ -418,7 +418,7 @@
 		</div>
 		<p>
 			<strong>White light</strong> pairs one recorded color with the other two live colors. A strong red
-			recording rewards building up green and blue next.
+			recording rewards building up green and blue next. White light earns shared lumens.
 		</p>
 		<p><strong>Reset</strong> bits, cores, all six color stocks, generators and credits.</p>
 		<p>
@@ -472,7 +472,8 @@
 		<p>
 			Your strongest combination uses <strong>{nodes[q.whiteSource].name} playback</strong>.
 			Grow live <strong>{nodes[q.whiteLimit].name}</strong> to increase white light.
-			Spend shards here to improve your recordings.
+			Spend shards here to improve your recordings. Each lumen earned from white light buys one
+			permanent upgrade in Collection or a color. All seven nodes share that budget.
 		</p>
 		<p>Last run {time(s.loops[0].duration)} · Best {time(s.fast)}</p>
 		<button
@@ -596,12 +597,16 @@
 		<p>
 			<strong>Follow the signal.</strong> Each unit of RGB adds {BITS_PER_PRIMARY} bits, even when routed to a mix.
 			A mix diverts some of its two inputs and adds {s.discoveries[4] ? 9 : 3} bits per unit produced. Adjust the
-			share if a channel is starved. With Afterimage, raising a mix’s share also boosts the third color.
+			shares together. All three mixes share cooling. Efficiency falls to 50% when total load equals
+			cooling. Lower Red heat or trade Cyan yield for more cooling. Afterimage boosts the third color by twice
+			the input share multiplied by efficiency.
 		</p>
 		<p>
 			<strong>Record an echo.</strong> Produce enough of all three mixes to replay your last 30 seconds
 			of live RGB in a new run. White light adds bits/s by multiplying one replayed color by the weaker
 			of the two other live colors. The strongest of the three combinations wins automatically.
+			White light accumulates across runs. Earn lumens to choose permanent upgrades across all colors
+			and Collection. The first three cost 1e12, 1e14 and 1e16 total white light.
 		</p>
 		<small>0 Collection · R G B Y C M Channels · E Echoes · P Collapse · ? Help</small>
 	{/if}

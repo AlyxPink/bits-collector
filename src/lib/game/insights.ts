@@ -109,7 +109,7 @@ export function effectNow(s: Game, q: Rates, id: number, k: number) {
 				'×2 processing',
 				'+' + Math.floor(cy[0] / 4) + ' harmonics',
 				'+' + fmt(q.feeds[0] * 0.1) + ' R/s',
-				s.recycle === 100 ? '×1.5 mixes' : 'Needs 100%',
+				'×1.5 cooling',
 			][k];
 		case 6:
 			return [

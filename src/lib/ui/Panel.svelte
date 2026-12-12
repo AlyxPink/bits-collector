@@ -6,6 +6,9 @@
 		type Rates,
 		BITS_PER_PRIMARY,
 		upgrade,
+		canUpgrade,
+		lightBudget,
+		usesLumen,
 		badge,
 		buy,
 		funds,
@@ -74,9 +77,8 @@
 					'Double ' + (id === 0 ? 'clock' : node.name) + ' production.',
 				],
 	);
-	const available = $derived(
-		upgrades[id].filter(([, , price], i) => revealed(s, id, i) && !s.owned[id][i] && price <= amount).length,
-	);
+	const available = $derived(upgrades[id].filter((_, i) => canUpgrade(s, id, i)).length);
+	const budget = $derived(lightBudget(s));
 </script>
 
 <section class="panel" style:--tone={node.color} aria-label={node.name + ' controls'}>
@@ -203,7 +205,9 @@
 				Upgrades {#if available}<em>{available}</em>{/if}
 			</span>{#if preview}<small class="preview" class:loss={preview.negative}>
 					{preview.text}
-				</small>{:else}<small>Kept through resets</small>{/if}
+				</small>{:else if s.resets && (budget.next || budget.available)}
+				<small>{budget.available} shared {budget.available === 1 ? 'lumen' : 'lumens'}{#if budget.next} · {fmt(s.light)} / {fmt(budget.next)} white light{/if}</small>
+			{:else}<small>Kept through resets</small>{/if}
 		</div>
 		<div class="cards" class:first-run={!s.resets} style:--columns={Math.max(1, shown)}>
 			{#each upgrades[id].slice(0, s.resets ? 6 : 4) as [name, effect, price], k}
@@ -217,11 +221,11 @@
 						onanimationend={() => {
 							if (installed === name) installed = '';
 						}}
-						disabled={owned || price > amount}
+						disabled={!canUpgrade(s, id, k)}
 						onclick={() => {
 							if (upgrade(s, id, k)) {
 								installed = name;
-								change(name + ' installed.');
+								change(name + (usesLumen(id, k) ? ' installed for 1 shared lumen.' : ' installed.'));
 							}
 						}}
 					>
@@ -237,7 +241,7 @@
 							{#if owned}<Check size={15} /> {effectNow(s, q, id, k) ?? 'Installed'}{:else}<ArrowUp
 									size={15}
 								/>{fmt(price, 0)}
-								{unit(id, price)}{/if}
+								{usesLumen(id, k) ? 'lumen' : unit(id, price)}{/if}
 						</b>
 					</button>
 				{/if}

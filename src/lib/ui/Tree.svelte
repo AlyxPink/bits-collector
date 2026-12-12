@@ -12,7 +12,7 @@
 		revealed,
 	} from '../game/engine';
 	import { nodes, mixed, primary, upgrades } from '../game/content';
-	import { fmt } from '../game/format';
+	import { fmt, live } from '../game/format';
 	let { s, q, selected, pick }: { s: Game; q: Rates; selected: number; pick: (id: number) => void } =
 		$props();
 	const full = $derived(count(s, primary) === 3);
@@ -62,10 +62,11 @@
 		return i !== 7 || s.open[7];
 	}
 	function notify(i: number) {
-		return i === 7
-			? echo.ready
-			: (i === 0 && !count(s, primary) && readyCore(s) > 0) ||
-					upgrades[i].some(([, , cost], k) => revealed(s, i, k) && !s.owned[i][k] && funds(s, i) >= cost);
+		return (
+			(i === 7 && echo.ready) ||
+			(i === 0 && !count(s, primary) && readyCore(s) > 0) ||
+			upgrades[i].some(([, , cost], k) => revealed(s, i, k) && !s.owned[i][k] && funds(s, i) >= cost)
+		);
 	}
 </script>
 
@@ -83,7 +84,12 @@
 						stroke={active ? nodes[from].color : '#444959'}
 						opacity={active ? 0.48 : 0.6}
 					/>
-					{#if active}<path class="stream" d={String(path)} stroke={nodes[from].color} />{/if}
+					{#if active}<path
+							class="stream"
+							class:traced={selected === from || selected === to}
+							d={String(path)}
+							stroke={nodes[from].color}
+						/>{/if}
 				{/if}
 			{/each}
 		</svg>
@@ -97,6 +103,7 @@
 					class:chosen={selected === i}
 					class:closed={!open && !ready}
 					class:ready
+					class:actionable={open && notify(i)}
 					style:left={x + '%'}
 					style:top={y + '%'}
 					style:--tone={n.color}
@@ -108,7 +115,7 @@
 							n.kind +
 							' · Costs ' +
 							fmt(gate(s, i)) +
-							' bits. Other branches will cost more.'}
+							' bits. Resets bits only. Other branches will cost more.'}
 					onclick={() => pick(i)}
 				>
 					<span class="glyph">
@@ -116,8 +123,8 @@
 						{#if open && notify(i)}<span class="ping"></span>{/if}
 					</span>
 					<span class="tag">
-						{#if !open}<span class="branch">{n.kind}</span><span>
-								{#if ready}<Sparkles size={12} /> Buy
+						{#if !open}<span class="branch">{n.name} · {n.kind}</span><span>
+								{#if ready}<Sparkles size={12} /> Open ·
 								{/if}{fmt(gate(s, i))} bits
 							</span>
 						{:else if i === 0}{fmt(s.bank[0])} {s.bank[0] === 1 ? 'core' : 'cores'}
@@ -135,10 +142,12 @@
 		{#if next}
 			<div class="map-foot">
 				<span>
-					{canOpen(s, next) ? 'Choose one branch' : fmt(s.bits) + ' / ' + fmt(gate(s, next)) + ' bits'}
+					{canOpen(s, next)
+						? 'Choose one · resets bits'
+						: live(s.bits) + ' / ' + fmt(gate(s, next)) + ' bits'}
 				</span>
 				<div class="meter">
-					<div style:width={Math.min(100, (s.bits.toNumber() / gate(s, next)) * 100) + '%'}></div>
+					<div style:transform={'scaleX(' + Math.min(1, s.bits.toNumber() / gate(s, next)) + ')'}></div>
 				</div>
 			</div>
 		{/if}
@@ -220,7 +229,12 @@
 	.stream {
 		stroke-dasharray: 6 46;
 		animation: travel 3s linear infinite;
-		opacity: 0.76;
+		opacity: 0.36;
+	}
+	.stream.traced {
+		opacity: 1;
+		stroke-width: 2.5;
+		animation-duration: 1.55s;
 	}
 	@keyframes travel {
 		to {
@@ -290,6 +304,54 @@
 		border-radius: 100%;
 		width: 15px;
 		height: 15px;
+		box-shadow: 0 0 11px color-mix(in srgb, var(--tone) 65%, transparent);
+	}
+	.ping::after {
+		content: '';
+		position: absolute;
+		inset: -3px;
+		border: 1.5px solid var(--tone);
+		border-radius: 50%;
+		animation: ripple 2.4s ease-out infinite;
+	}
+	.actionable:not(.chosen)::before,
+	.ready::before {
+		content: '';
+		position: absolute;
+		inset: -2px;
+		border-radius: inherit;
+		box-shadow:
+			0 0 25px color-mix(in srgb, var(--tone) 38%, transparent),
+			inset 0 0 18px color-mix(in srgb, var(--tone) 12%, transparent);
+		animation: glow 2.4s ease-in-out infinite;
+	}
+	@keyframes glow {
+		0%,
+		100% {
+			opacity: 0.22;
+		}
+		45% {
+			opacity: 0.94;
+		}
+	}
+	@keyframes ripple {
+		0% {
+			transform: scale(0.75);
+			opacity: 0;
+		}
+		14% {
+			opacity: 0.95;
+		}
+		72%,
+		100% {
+			transform: scale(2.15);
+			opacity: 0;
+		}
+	}
+	@media (min-width: 1000px) and (max-width: 1450px) {
+		.branch {
+			font-size: 14px;
+		}
 	}
 	@media (max-width: 780px) {
 		.map {

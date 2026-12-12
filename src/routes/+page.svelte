@@ -50,6 +50,15 @@
 		error = $state(''),
 		muted = $state(false);
 	let overwrite = $state(0);
+	let rateDelta = $state(0);
+	let deltaTimer: ReturnType<typeof setTimeout>;
+	function signalChange(before: number) {
+		const diff = q.score - before;
+		if (Math.abs(diff) < 0.01) return;
+		clearTimeout(deltaTimer);
+		rateDelta = diff;
+		deltaTimer = setTimeout(() => (rateDelta = 0), 1800);
+	}
 	let clock = 0,
 		lastSaved = 0,
 		backupAt = 0,
@@ -98,7 +107,9 @@
 		}
 	}
 	function change(text?: string) {
+		const before = q.score;
 		s = { ...s };
+		if (!intro && !modal) signalChange(before);
 		if (text) {
 			sound(selected);
 			notice(text);
@@ -159,6 +170,7 @@
 		return () => {
 			flush();
 			clearTimeout(noticeTimer);
+			clearTimeout(deltaTimer);
 			window.removeEventListener('pagehide', flush);
 			document.removeEventListener('visibilitychange', flush);
 			audio?.close();
@@ -269,7 +281,12 @@
 		</div>
 		{#if !intro}
 			<button class="score" onclick={() => pick(0)}>
-				<strong>{live(s.bits)} Bits</strong><small>+{fmt(q.score)}/s</small>
+				<strong>{live(s.bits)} Bits</strong><small>
+					+{fmt(q.score)}/s
+					{#if rateDelta}<span class="delta" class:negative={rateDelta < 0}>
+							{rateDelta > 0 ? ' +' : ' '}{fmt(rateDelta)}/s
+						</span>{/if}
+				</small>
 			</button>
 			<div class="wallet">
 				{#each [...primary, ...mixed] as i}

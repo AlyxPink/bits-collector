@@ -420,12 +420,16 @@ export function previewEcho(s: Game) {
 	const native = rgb().map((_, i) => s.samples.reduce((sum, row) => sum + row[i], 0) / WINDOW);
 	const total = Math.min(...mixed.map((i) => s.made[i]));
 	const goal = GOAL * (1 + Math.min(s.resets, 10)) ** 1.5;
-	const shards = Math.floor(Math.sqrt(total / goal));
+	const shardStep = s.resets + 1 >= milestones[7][2] ? 2 : 1;
+	const tier = Math.floor(Math.sqrt(total / goal));
+	const shards = tier * shardStep;
 	return {
 		native,
 		total,
 		goal,
 		shards,
+		shardStep,
+		nextTier: goal * (tier + 1) ** 2,
 		ready: s.open[7] && shards > 0 && s.samples.length === WINDOW && native.every((x) => x > 0),
 	};
 }

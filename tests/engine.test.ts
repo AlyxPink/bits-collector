@@ -1,3 +1,4 @@
+import { previewPurchase } from '../src/lib/game/insights';
 import { describe, expect, test } from 'bun:test';
 import {
 	advance,
@@ -414,6 +415,7 @@ describe('Echoes and persistence', () => {
 		recordEcho(s);
 		next();
 		expect(recordEcho(s)).toBe(false);
+		expect(previewEcho(s).shards).toBe(2);
 		expect(recordEcho(s, 1)).toBe(true);
 		expect(s.active).toEqual([4]);
 		expect(s.loops.map((l) => l.id)).toEqual([4, 3, 2]);
@@ -502,5 +504,28 @@ describe('Echoes and persistence', () => {
 			}
 		}
 		expect(routes.size).toBe(36);
+	});
+});
+
+describe('Purchase previews', () => {
+	test('the clock preview includes lost interest without spending cores', () => {
+		const s = rig();
+		s.levels[0][0] = 10;
+		s.owned[0][1] = true;
+		s.bank[0] = Math.ceil(1.52 ** 10);
+		const before = encode(s, 0);
+		const preview = previewPurchase(s, rates(s), 0, 0, false, false);
+		expect(preview?.negative).toBe(true);
+		expect(encode(s, 0)).toEqual(before);
+	});
+	test('previewing a red upgrade never consumes credit or creates receipts', () => {
+		const s = rig();
+		s.credit = 14;
+		s.bank[1] = 100;
+		s.owned[3][2] = true;
+		const before = encode(s, 0);
+		expect(previewPurchase(s, rates(s), 1, 0, true, false)).toBeDefined();
+		expect(previewPurchase(s, rates(s), 1, 0, false, true)).toBeDefined();
+		expect(encode(s, 0)).toEqual(before);
 	});
 });

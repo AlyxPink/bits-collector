@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { AudioLines, Box, Sparkles } from 'lucide-svelte';
+	import AudioLines from 'lucide-svelte/icons/audio-lines';
+	import Box from 'lucide-svelte/icons/box';
+	import Sparkles from 'lucide-svelte/icons/sparkles';
 	import {
 		type Game,
 		type Rates,
@@ -87,6 +89,7 @@
 					{#if active}<path
 							class="stream"
 							class:traced={selected === from || selected === to}
+							class:paused={to >= 4 && to <= 6 && !q.feeds[to - 4]}
 							d={String(path)}
 							stroke={nodes[from].color}
 						/>{/if}
@@ -124,13 +127,13 @@
 					</span>
 					<span class="tag">
 						{#if !open}<span class="branch">{n.name} · {n.kind}</span><span>
-								{#if ready}<Sparkles size={12} /> Open ·
+								{#if ready}<Sparkles size={12} /> Open ·{' '}
 								{/if}{fmt(gate(s, i))} bits
 							</span>
 						{:else if i === 0}{fmt(s.bank[0])} {s.bank[0] === 1 ? 'core' : 'cores'}
 						{:else if i === 7}{echo.ready
 								? 'Ready'
-								: fmt(Math.min(100, (echo.total / echo.goal) * 100), 0) + '%'}
+								: fmt(Math.floor(Math.min(100, (echo.total / echo.goal) * 100)), 0) + '%'}
 						{:else}+{fmt(q.flow[i])}/s{/if}
 					</span>
 				</button>
@@ -143,7 +146,9 @@
 			<div class="map-foot">
 				<span>
 					{canOpen(s, next)
-						? 'Choose one · resets bits'
+						? ((full ? mixed : primary).filter((i) => !s.open[i]).length === 1
+								? 'Open ' + nodes[next].name
+								: 'Choose one') + ' · resets bits'
 						: live(s.bits) + ' / ' + fmt(gate(s, next)) + ' bits'}
 				</span>
 				<div class="meter">
@@ -235,6 +240,10 @@
 		opacity: 1;
 		stroke-width: 2.5;
 		animation-duration: 1.55s;
+	}
+	.stream.paused {
+		animation: none;
+		opacity: 0;
 	}
 	@keyframes travel {
 		to {

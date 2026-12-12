@@ -8,7 +8,6 @@
 		toggleLoop,
 		readyCore,
 		signal,
-		coreFactor,
 		nextCore,
 		timeToSignal,
 		count,
@@ -16,7 +15,11 @@
 	} from '../game/engine';
 	import { nodes, pairs, primary, mixed } from '../game/content';
 	import { fmt, live, time } from '../game/format';
-	import { ArrowRight, Check, Disc3, RotateCw, Zap } from 'lucide-svelte';
+	import ArrowRight from 'lucide-svelte/icons/arrow-right';
+	import Check from 'lucide-svelte/icons/check';
+	import Disc3 from 'lucide-svelte/icons/disc-3';
+	import RotateCw from 'lucide-svelte/icons/rotate-cw';
+	import Zap from 'lucide-svelte/icons/zap';
 	let {
 		s,
 		q,
@@ -63,15 +66,19 @@
 
 {#if id === 0}
 	{@const track = signal(s)}
+	{@const eta = timeToSignal(s, q, track.to)}
 	{@const goal = !n ? 'Next core' : n < 3 ? 'Next color' : !s.open[7] ? 'Next mix' : 'Next power of 10'}
 	<div class="line"><span>Signal</span><strong>{live(s.bits)} bits</strong></div>
 	{@render meter(track.progress)}
 	<div class="line muted">
 		<span>{goal} · {fmt(track.to)} bits</span>
-		<span>{track.progress >= 1 ? 'Ready' : fmt(timeToSignal(s, q, track.to)) + 's left'}</span>
+		<span>{track.progress >= 1 ? 'Ready' : eta < 0.1 ? '<0.1s left' : fmt(eta) + 's left'}</span>
 	</div>
 	{#if n > 0}
-		<p class="note"><Zap size={16} />Auto · +{coreFactor(s)} cores at {fmt(nextCore(s))} bits</p>
+		<p class="note">
+			<Zap size={16} />Auto · {#if readyCore(s)}+{fmt(readyCore(s), 0)}
+				{readyCore(s) === 1 ? 'core' : 'cores'} queued{:else}Next payout at {fmt(nextCore(s))} bits{/if}
+		</p>
 	{:else}
 		<button
 			class="primary wide"
@@ -170,7 +177,9 @@
 	</div>
 	{#if s.owned[3][2]}
 		{@render slider('Process red receipts', s.cache, 0, 90, 5, '%', (v) => (s.cache = v))}
-		<p class="small">{fmt(s.pending)} R queued · {fmt(s.credit)} R credit · costs {fmt(q.processing)} B/s</p>
+		<p class="small">
+			{live(s.pending)} R queued · {live(s.credit)} R credit · costs {fmt(q.processing)} B/s
+		</p>
 	{/if}
 {:else if mixed.includes(id)}
 	{@const pair = pairs[id - 4]}
@@ -215,6 +224,7 @@
 			<span>×{fmt(q.resonance, 2)} amplifier</span>
 			<button
 				class="chip"
+				disabled={s.owned[6][5]}
 				class:on={!s.record || s.owned[6][5]}
 				onclick={() => {
 					s.record = false;
@@ -225,6 +235,7 @@
 			</button>
 			<button
 				class="chip"
+				disabled={s.owned[6][5]}
 				class:on={s.record || s.owned[6][5]}
 				onclick={() => {
 					s.record = true;
@@ -236,11 +247,18 @@
 		</div>
 	{/if}
 {:else}
-	<div class="line"><span>Produce {fmt(echo.goal)} of each mix</span><small>Spending is safe</small></div>
+	<div class="line">
+		<span>
+			{echo.ready
+				? 'Next +' + echo.shardStep + ' at ' + fmt(echo.nextTier) + ' each'
+				: 'Produce ' + fmt(echo.goal) + ' of each mix'}
+		</span>
+		<small>Spending is safe</small>
+	</div>
 	{#each mixed as i}
 		<div class="goal" style:--tone={nodes[i].color}>
-			<b>{nodes[i].mark}</b>{@render meter(s.made[i] / echo.goal)}
-			<span>{s.made[i] >= echo.goal ? 'Ready' : live(s.made[i])}</span>
+			<b>{nodes[i].mark}</b>{@render meter(s.made[i] / (echo.ready ? echo.nextTier : echo.goal))}
+			<span>{s.made[i] >= (echo.ready ? echo.nextTier : echo.goal) ? 'Ready' : live(s.made[i])}</span>
 		</div>
 	{/each}
 	<button class="primary wide" disabled={!echo.ready} onclick={record}>
@@ -256,6 +274,8 @@
 		<button
 			class="loop"
 			class:on={s.active.includes(loop.id)}
+			aria-pressed={s.active.includes(loop.id)}
+			title={s.active.includes(loop.id) ? 'Stop playing this recording' : 'Play this recording'}
 			onclick={() => {
 				toggleLoop(s, loop.id);
 				change();

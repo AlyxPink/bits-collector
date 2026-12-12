@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Check, ArrowUp } from 'lucide-svelte';
+	import Check from 'lucide-svelte/icons/check';
+	import ArrowUp from 'lucide-svelte/icons/arrow-up';
 	import {
 		type Game,
 		type Rates,
@@ -12,7 +13,7 @@
 		revealed,
 	} from '../game/engine';
 	import { nodes, machines, upgrades, milestones, units } from '../game/content';
-	import { experiment, effectNow } from '../game/insights';
+	import { experiment, effectNow, previewPurchase } from '../game/insights';
 	import { fmt, live } from '../game/format';
 	import Controls from './Controls.svelte';
 	let {
@@ -33,17 +34,31 @@
 	function unit(id: number, v: number) {
 		return v === 1 && [0, 7].includes(id) ? units[id].slice(0, -1) : units[id];
 	}
+	let installed = $state('');
 	const node = $derived(nodes[id]);
 	const trial = $derived(experiment(s, q, id));
 	const shown = $derived(upgrades[id].filter((_, k) => revealed(s, id, k)).length);
 	const rank = $derived(badge(s, id));
 	const amount = $derived(funds(s, id));
+	let hovered = $state<{ panel: number; k: number; oneTime: boolean }>();
+	const preview = $derived(
+		hovered?.panel === id
+			? previewPurchase(s, q, id, hovered.k, hovered.oneTime, bulk && rank > 0 && id !== 7)
+			: undefined,
+	);
+	function explain(k: number, oneTime: boolean) {
+		const show = () => (hovered = { panel: id, k, oneTime });
+		const clear = () => {
+			if (hovered?.k === k && hovered.oneTime === oneTime) hovered = undefined;
+		};
+		return { onmouseenter: show, onfocus: show, onmouseleave: clear, onblur: clear };
+	}
 	const messages = $derived(
 		id === 7
 			? [
 					'Your latest echo automatically plays in the new run.',
 					'Your second recording unlocks a new build to swap in.',
-					'Four recordings earn the master signal milestone.',
+					'Earn double shards starting with your fourth echo.',
 				]
 			: [
 					'Buy multiple levels in one purchase.',
@@ -88,7 +103,7 @@
 						<button
 							class="chip"
 							class:on={s.auto[id]}
-							title="Buy one level of the first generator per second if it costs less than 45% of your funds."
+							title="Buy one level of the first generator per second if it costs at most 45% of your funds."
 							onclick={() => {
 								s.auto[id] = !s.auto[id];
 								change('Automatic ' + machines[id][0][0] + ' purchases ' + (s.auto[id] ? 'on' : 'off') + '.');
@@ -107,6 +122,7 @@
 						{#if id !== 0 || !k || s.open[1] || s.open[2] || s.open[3]}
 							<button
 								class="purchase"
+								{...explain(k, false)}
 								disabled={amount < deal.price}
 								onclick={() => {
 									const before = badge(s, id);
@@ -144,7 +160,9 @@
 		<div class="line">
 			<span class="eyebrow">
 				Upgrades {#if available}<em>{available}</em>{/if}
-			</span><small>Kept through resets</small>
+			</span>{#if preview}<small class="preview" class:loss={preview.negative}>
+					{preview.text}
+				</small>{:else}<small>Kept through resets</small>{/if}
 		</div>
 		<div class="cards" class:first-run={!s.resets} style:--columns={Math.max(1, shown)}>
 			{#each upgrades[id].slice(0, s.resets ? 6 : 4) as [name, effect, price], k}
@@ -152,10 +170,18 @@
 				{#if revealed(s, id, k)}
 					<button
 						class="upgrade"
+						{...explain(k, true)}
 						class:owned
+						class:fresh={installed === name}
+						onanimationend={() => {
+							if (installed === name) installed = '';
+						}}
 						disabled={owned || price > amount}
 						onclick={() => {
-							if (upgrade(s, id, k)) change(name + ' installed.');
+							if (upgrade(s, id, k)) {
+								installed = name;
+								change(name + ' installed.');
+							}
 						}}
 					>
 						<h3>{name}</h3>
@@ -184,7 +210,7 @@
 					</b>
 					<span>
 						{id === 7
-							? ['Auto playback', 'Second recording', 'Master signal'][k]
+							? ['Auto playback', 'Second recording', 'Double shards'][k]
 							: ['Buy max', 'Auto buy', 'Double output'][k]}
 					</span>
 				</div>

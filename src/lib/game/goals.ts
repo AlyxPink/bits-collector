@@ -17,22 +17,33 @@ export function goal(s: Game) {
 		const type = row === primary ? 'color' : 'mix';
 		if (canOpen(s, next))
 			return {
-				label: 'Open a ' + type + ' on the map. Only bits reset. Other branches in this row will cost more.',
+				label:
+					row.filter((i) => !s.open[i]).length === 1
+						? 'Open ' + nodes[next].name + ' on the map. Only bits reset.'
+						: 'Choose one ' + type + ' on the map. Only bits reset. The others will cost more.',
 				id: next,
 			};
-		if (row === primary && !count(s, primary) && s.levels[0][0] === 1 && !s.owned[0][0] && s.bank[0] < 2)
-			return {
-				label: 'At 32 bits, reset for 2 cores to buy Momentum. Or keep building toward your first color.',
-				id: 0,
-			};
-		if (row === primary && !count(s, primary))
-			return {
-				label:
-					'Spend cores to speed up your clock, then save ' +
-					fmt(gate(s, next)) +
-					' bits to choose your first color.',
-				id: 0,
-			};
+		if (row === primary && !count(s, primary)) {
+			const remaining = 2 - s.bank[0];
+			if (!s.levels[0][0] && s.bank[0] >= 1)
+				return { label: 'Buy a Clock for 1 core to gain 2 more bits per second.', id: 0 };
+			if (!s.owned[0][0] && remaining <= 0)
+				return {
+					label: 'Momentum triples your Clock. Save your bits after buying it to keep accelerating.',
+					id: 0,
+				};
+			if (!s.owned[0][0] && s.levels[0][0] === 1)
+				return {
+					label:
+						readyCore(s) >= remaining
+							? 'Reset now for Momentum or keep building toward your first color.'
+							: remaining === 1
+								? 'At 8 bits, reset for the last core you need for Momentum.'
+								: 'At 32 bits, reset for 2 cores to buy Momentum. Or save for your first color.',
+					id: 0,
+				};
+			return { label: 'Keep your bits until ' + fmt(gate(s, next)) + ' to choose your first color.', id: 0 };
+		}
 		const experiment = row.find((i) => s.open[i] && !s.discoveries[i]);
 		return {
 			label:

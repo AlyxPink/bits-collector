@@ -1,4 +1,5 @@
-import { choose, type Game, type Rates } from './engine';
+import { buy, upgrade, rates, choose, type Game, type Rates } from './engine';
+import { machines, upgrades } from './content';
 import { fmt } from './format';
 
 export function experiment(s: Game, q: Rates, id: number) {
@@ -120,4 +121,36 @@ export function effectNow(s: Game, q: Rates, id: number, k: number) {
 				x(q.print) + ' recording',
 			][k];
 	}
+}
+
+// Reuse the purchase and scoring rules on a private copy of the affected
+// balances and rows. Hovering can never spend credit or grant a badge.
+export function previewPurchase(s: Game, q: Rates, id: number, k: number, oneTime: boolean, bulk: boolean) {
+	const copy = {
+		...s,
+		bank: s.bank.slice(),
+		peak: s.peak.slice(),
+		levels: s.levels.slice(),
+		owned: s.owned.slice(),
+	};
+	copy.levels[id] = s.levels[id].slice();
+	copy.owned[id] = s.owned[id].slice();
+	if (!(oneTime ? upgrade(copy, id, k) : buy(copy, id, k, bulk))) return;
+	const after = rates(copy);
+	const name = oneTime ? upgrades[id][k][0] : machines[id][k][0];
+	const change = after.score - q.score;
+	if (Math.abs(change) < 0.001) return { text: name + ' · No immediate score change', negative: false };
+	return {
+		text:
+			name +
+			' · ' +
+			fmt(q.score) +
+			' → ' +
+			fmt(after.score) +
+			' bits/s (' +
+			(change > 0 ? '+' : '') +
+			fmt(change) +
+			')',
+		negative: change < 0,
+	};
 }

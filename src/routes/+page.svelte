@@ -1,20 +1,18 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import {
-		Activity,
-		ArrowRight,
-		ChevronRight,
-		CircleHelp,
-		Download,
-		FolderUp,
-		Power,
-		RotateCw,
-		Settings2,
-		Trophy,
-		Volume2,
-		VolumeX,
-		X,
-	} from 'lucide-svelte';
+	import Activity from 'lucide-svelte/icons/activity';
+	import ArrowRight from 'lucide-svelte/icons/arrow-right';
+	import ChevronRight from 'lucide-svelte/icons/chevron-right';
+	import CircleHelp from 'lucide-svelte/icons/circle-help';
+	import Download from 'lucide-svelte/icons/download';
+	import FolderUp from 'lucide-svelte/icons/folder-up';
+	import Power from 'lucide-svelte/icons/power';
+	import RotateCw from 'lucide-svelte/icons/rotate-cw';
+	import Settings2 from 'lucide-svelte/icons/settings-2';
+	import Trophy from 'lucide-svelte/icons/trophy';
+	import Volume2 from 'lucide-svelte/icons/volume-2';
+	import VolumeX from 'lucide-svelte/icons/volume-x';
+	import X from 'lucide-svelte/icons/x';
 	import Bit from '$lib/ui/Bit.svelte';
 	import Panel from '$lib/ui/Panel.svelte';
 	import Tree from '$lib/ui/Tree.svelte';
@@ -36,6 +34,7 @@
 	import { nodes, primary, mixed, channelGates } from '$lib/game/content';
 	import { fmt, live, time } from '$lib/game/format';
 	import { KEY, BACKUP, encode, decode } from '$lib/game/save';
+	import { experiment } from '$lib/game/insights';
 	import { goal, awards } from '$lib/game/goals';
 
 	let s = $state.raw(fresh());
@@ -124,8 +123,11 @@
 		const previous = s.discoveries.slice();
 		advance(s, dt);
 		const found = s.discoveries.findIndex((value, i) => value && !previous[i]);
-		if (found !== -1) notice(nodes[found].name + ' discovery complete.');
 		s = { ...s };
+		if (found !== -1) {
+			notice(nodes[found].name + ' discovered · ' + experiment(s, q, found)?.reward + '.');
+			sound(found);
+		}
 		if (now - lastSaved >= 5000) save();
 	}
 	// Only the display cadence depends on refresh rate. Elapsed wall time
@@ -219,12 +221,13 @@
 			awaken(s);
 			change('Signal online. Your first core forms at 8 bits.');
 		} else if (collapse(s)) {
-			change('First core formed. Buy a clock to speed up the next cycle.');
+			change('Cores collected. Buy a Clock to speed up the next cycle.');
 		}
 	}
 	function prestige() {
 		if (!recordEcho(s, overwrite || undefined)) return;
 		selected = 7;
+		rateDelta = 0;
 		change('Echo ' + s.resets + ' recorded. Your previous signal is playing.');
 		show('Recorded');
 	}
@@ -235,7 +238,7 @@
 			e.metaKey ||
 			e.altKey ||
 			e.repeat ||
-			e.target instanceof HTMLInputElement
+			(e.target instanceof HTMLInputElement && e.target.type !== 'range')
 		)
 			return;
 		const key = e.key.toLowerCase();
@@ -277,7 +280,11 @@
 <div class="app" style:--scale={scale}>
 	<header>
 		<div class="logo">
-			<img src="/bit.svg" alt="" class:mono={!s.open.some((v, i) => i > 0 && v)} />Bits Collector
+			<svg viewBox="0 0 32 32" width="26" aria-hidden="true">
+				<path fill={s.open[1] ? nodes[1].color : '#a9abb3'} d="M1 8 16 0 31 8 16 16Z" />
+				<path fill={s.open[2] ? nodes[2].color : '#f5f6fb'} d="M1 9 15.5 17 15.5 32 1 24Z" />
+				<path fill={s.open[3] ? nodes[3].color : '#c6cad4'} d="M31 9 16.5 17 16.5 32 31 24Z" />
+			</svg>Bits Collector
 		</div>
 		{#if !intro}
 			<button class="score" onclick={() => pick(0)}>
@@ -375,8 +382,8 @@
 	</div>
 	{#if modal === 'Record echo'}
 		<p>
-			Keep this build as a signal. Replay starts at {fmt(q.playback * 100)}% of its average output over the
-			last 30 seconds. Previous echoes are excluded.
+			Your new echo replays {fmt(q.playback * 100)}% of your average RGB production over the last 30 seconds.
+			Previous echoes are excluded.
 		</p>
 		<div class="line">
 			{#each echo.native as v, i}<b style:--tone={nodes[i + 1].color}>
@@ -384,16 +391,24 @@
 				</b>{/each}
 		</div>
 		<p><strong>Reset</strong> bits, cores, all six color stocks, generators and credits.</p>
-		<p><strong>Keep</strong> all channels, upgrades, milestones, automation, deck modules and recordings.</p>
+		<p>
+			<strong>Keep</strong> all channels, upgrades, discoveries, milestones, automation, deck modules and retained
+			recordings.
+		</p>
 		{#if s.loops.length >= 3}
-			<p>Choose a recording to replace.</p>
+			<p>Choose a recording to replace. Rates show its contribution at current playback.</p>
 			<div class="line">
 				{#each s.loops as loop}<button
 						class="chip"
 						class:on={overwrite === loop.id}
+						aria-pressed={overwrite === loop.id}
 						onclick={() => (overwrite = loop.id)}
 					>
 						Echo {loop.id}
+						{#each loop.native as v, i}<b style:color={nodes[i + 1].color}>
+								{nodes[i + 1].mark}
+								{fmt(v * q.playback)}
+							</b>{/each}
 					</button>{/each}
 			</div>
 		{/if}
@@ -426,7 +441,7 @@
 		<h3>Echo {s.resets} is playing.</h3>
 		<p>
 			{s.resets === 1
-				? 'First Light complete. You can now discover the last two upgrades of each channel and mix different builds.'
+				? 'First Light complete. Your colors are already producing from the recording. Try a different focus and spend your shards in Echoes.'
 				: 'Your new build is already collecting bits alongside you.'}
 		</p>
 		<p>Last run {time(s.loops[0].duration)} · Best {time(s.fast)}</p>

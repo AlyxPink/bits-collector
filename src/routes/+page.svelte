@@ -16,6 +16,7 @@
 	import Bit from '$lib/ui/Bit.svelte';
 	import Panel from '$lib/ui/Panel.svelte';
 	import Tree from '$lib/ui/Tree.svelte';
+	import ScoreGoal from '$lib/ui/ScoreGoal.svelte';
 	import {
 		fresh,
 		advance,
@@ -35,7 +36,7 @@
 	import { fmt, live, time } from '$lib/game/format';
 	import { KEY, BACKUP, encode, decode } from '$lib/game/save';
 	import { experiment } from '$lib/game/insights';
-	import { goal, awards } from '$lib/game/goals';
+	import { goal, awards, scoreGoal } from '$lib/game/goals';
 
 	let s = $state.raw(fresh());
 	let selected = $state(0),
@@ -67,6 +68,7 @@
 	const echo = $derived(previewEcho(s));
 	const achievements = $derived(awards(s));
 	const next = $derived(goal(s));
+	const objective = $derived(scoreGoal(s));
 	const intro = $derived(s.cores === 0 && !s.resets);
 	const running = $derived(s.started);
 	const meter = $derived(signal(s));
@@ -121,10 +123,14 @@
 		clock = now;
 		if (!s.started || dt <= 0) return;
 		const previous = s.discoveries.slice();
+		const { target, reached } = objective;
 		advance(s, dt);
 		const found = s.discoveries.findIndex((value, i) => value && !previous[i]);
 		s = { ...s };
-		if (found !== -1) {
+		if (!reached && objective.total >= target) {
+			notice('Goal reached · ' + target.toLocaleString('en-US') + ' lifetime bits!');
+			sound(7);
+		} else if (found !== -1) {
 			notice(nodes[found].name + ' discovered · ' + experiment(s, q, found)?.reward + '.');
 			sound(found);
 		}
@@ -279,61 +285,68 @@
 <svelte:window bind:innerWidth={width} bind:innerHeight={height} onkeydown={shortcut} />
 <div class="app" style:--scale={scale}>
 	<header>
-		<div class="logo">
-			<svg viewBox="0 0 32 32" width="26" aria-hidden="true">
-				<path fill={s.open[1] ? nodes[1].color : '#a9abb3'} d="M1 8 16 0 31 8 16 16Z" />
-				<path fill={s.open[2] ? nodes[2].color : '#f5f6fb'} d="M1 9 15.5 17 15.5 32 1 24Z" />
-				<path fill={s.open[3] ? nodes[3].color : '#c6cad4'} d="M31 9 16.5 17 16.5 32 31 24Z" />
-			</svg>Bits Collector
-		</div>
-		{#if !intro}
-			<button class="score" onclick={() => pick(0)}>
-				<strong>{live(s.bits)} Bits</strong><small>
-					+{fmt(q.score)}/s
-					{#if rateDelta}<span class="delta" class:negative={rateDelta < 0}>
-							{rateDelta > 0 ? ' +' : ' '}{fmt(rateDelta)}/s
-						</span>{/if}
-				</small>
-			</button>
-			<div class="wallet">
-				{#each [...primary, ...mixed] as i}
-					{#if s.open[i]}
-						<button title={nodes[i].name} style:--tone={nodes[i].color} onclick={() => pick(i)}>
-							<b>{nodes[i].mark}</b>{live(s.bank[i])}
-						</button>
-					{/if}
-				{/each}
+		<div class="header-left">
+			<div class="logo">
+				<svg viewBox="0 0 32 32" width="26" aria-hidden="true">
+					<path fill={s.open[1] ? nodes[1].color : '#a9abb3'} d="M1 8 16 0 31 8 16 16Z" />
+					<path fill={s.open[2] ? nodes[2].color : '#f5f6fb'} d="M1 9 15.5 17 15.5 32 1 24Z" />
+					<path fill={s.open[3] ? nodes[3].color : '#c6cad4'} d="M31 9 16.5 17 16.5 32 31 24Z" />
+				</svg>Bits Collector
 			</div>
-		{/if}
-		<span class="spacer"></span>
-		<nav>
-			<button aria-label="How to play" title="How to play" onclick={() => show('How to play')}>
-				<CircleHelp size={20} />
-			</button>
 			{#if !intro}
-				<button aria-label="Statistics" title="Statistics" onclick={() => show('Statistics')}>
-					<Activity size={20} />
-				</button>
-				<button aria-label="Achievements" title="Achievements" onclick={() => show('Achievements')}>
-					<Trophy size={19} />
+				<button class="score" onclick={() => pick(0)}>
+					<strong>{live(s.bits)} Bits</strong><small>
+						+{fmt(q.score)}/s
+						{#if rateDelta}<span class="delta" class:negative={rateDelta < 0}>
+								{rateDelta > 0 ? ' +' : ' '}{fmt(rateDelta)}/s
+							</span>{/if}
+					</small>
 				</button>
 			{/if}
-			<button
-				aria-label={muted ? 'Enable sound' : 'Mute sound'}
-				onclick={() => {
-					muted = !muted;
-					sound();
-					try {
-						localStorage.setItem(KEY + ':sound', muted ? 'off' : 'on');
-					} catch {}
-				}}
-			>
-				{#if muted}<VolumeX size={20} />{:else}<Volume2 size={20} />{/if}
-			</button>
-			<button aria-label="Settings" title="Settings" onclick={() => show('Settings')}>
-				<Settings2 size={20} />
-			</button>
-		</nav>
+		</div>
+		<ScoreGoal goal={objective} />
+		<div class="header-right">
+			{#if !intro}
+				<div class="wallet">
+					{#each [...primary, ...mixed] as i}
+						{#if s.open[i]}
+							<button title={nodes[i].name} style:--tone={nodes[i].color} onclick={() => pick(i)}>
+								<b>{nodes[i].mark}</b>{live(s.bank[i])}
+							</button>
+						{/if}
+					{/each}
+				</div>
+			{/if}
+			<span class="spacer"></span>
+			<nav>
+				<button aria-label="How to play" title="How to play" onclick={() => show('How to play')}>
+					<CircleHelp size={20} />
+				</button>
+				{#if !intro}
+					<button aria-label="Statistics" title="Statistics" onclick={() => show('Statistics')}>
+						<Activity size={20} />
+					</button>
+					<button aria-label="Achievements" title="Achievements" onclick={() => show('Achievements')}>
+						<Trophy size={19} />
+					</button>
+				{/if}
+				<button
+					aria-label={muted ? 'Enable sound' : 'Mute sound'}
+					onclick={() => {
+						muted = !muted;
+						sound();
+						try {
+							localStorage.setItem(KEY + ':sound', muted ? 'off' : 'on');
+						} catch {}
+					}}
+				>
+					{#if muted}<VolumeX size={20} />{:else}<Volume2 size={20} />{/if}
+				</button>
+				<button aria-label="Settings" title="Settings" onclick={() => show('Settings')}>
+					<Settings2 size={20} />
+				</button>
+			</nav>
+		</div>
 	</header>
 	{#if intro}
 		<main class="intro dots">
@@ -522,6 +535,11 @@
 		<button class="wide" onclick={close}>Cancel</button>
 	{:else if modal === 'How to play'}
 		<p>
+			<strong>Reach one billion lifetime bits.</strong> Every bit you produce counts, even after resets. Each segment
+			of the first bar represents a tenfold increase. Once you reach the goal and record an echo, free play sets
+			a new target at each power of ten.
+		</p>
+		<p>
 			<strong>Ignite once.</strong> Bits accumulate on their own. Reset bits to collect cores. Waiting longer can
 			earn more at once. The first 8 bits earn a core. At 32 bits the reward doubles, at 72 it triples. Buy a Clock
 			for 1 core to speed up the next cycle.
@@ -545,6 +563,42 @@
 </dialog>
 
 <style>
+	.header-left,
+	.header-right {
+		display: contents;
+	}
+	@media (min-width: 781px) {
+		header {
+			display: grid;
+			grid-template-columns: 1fr auto 1fr;
+		}
+		.header-left,
+		.header-right {
+			display: flex;
+			align-items: center;
+			gap: inherit;
+		}
+		.header-right {
+			justify-content: flex-end;
+		}
+	}
+	@media (min-width: 781px) and (max-width: 999px) {
+		.header-left .logo {
+			font-size: 0;
+			gap: 0;
+		}
+	}
+	@media (min-width: 1081px) and (max-width: 2440px) {
+		.wallet {
+			display: grid;
+			grid-template-columns: repeat(3, auto);
+			row-gap: 0;
+		}
+		.wallet button {
+			padding-block: 4px;
+			font-size: 13px;
+		}
+	}
 	.intro h1,
 	.score strong {
 		font-variant-numeric: tabular-nums;

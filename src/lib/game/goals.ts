@@ -2,6 +2,24 @@ import { canOpen, count, gate, previewEcho, readyCore, badge, type Game } from '
 import { fmt } from './format';
 import { mixed, nodes, primary, upgrades } from './content';
 
+export const FIRST_SCORE_GOAL = 1_000_000_000;
+
+// Count all bits produced, including the ones spent on earlier branches.
+// The first nine orders of magnitude share a track. In free play each
+// subsequent track covers a single order of magnitude.
+export function scoreGoal(s: Game) {
+	const total = s.lifetime.toNumber();
+	let target = FIRST_SCORE_GOAL;
+	if (s.resets) {
+		while (total >= target) target *= 10;
+	}
+	const start = target === FIRST_SCORE_GOAL ? 1 : target / 10;
+	// Start moving at ignition while keeping the first tick exactly at ten bits.
+	const value = total < 10 ? 1 + 0.9 * total : total;
+	const progress = Math.log(value / start) / Math.log(target / start);
+	return { total, target, progress: Math.min(1, progress), reached: total >= target };
+}
+
 export function goal(s: Game) {
 	if (!s.started) return { label: 'One bit is waiting for you.', id: 0 };
 	if (!s.collapses)

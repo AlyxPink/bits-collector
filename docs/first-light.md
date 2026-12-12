@@ -2,6 +2,12 @@
 
 This branch implements one stage with eight nodes. The first echo is the stage ending. Play can continue with new builds. Later stages are outside this build. The older [pixel progression notes](progression.md) describe the retired prototype.
 
+## Lifetime goal
+
+The header tracks one billion bits produced across all runs. The first track has nine segments, with endpoints at 10, 100, 1,000 and so on. The first segment starts at zero and the rest each cover a tenfold increase. Hover for the next mark. The footer still points to the next immediate decision.
+
+The stage ending and lifetime goal can happen in either order. The first recording never depends on hitting one billion. Once both are complete, the header tracks the next power of ten in free play. The game derives this from lifetime production and the recording count, so existing saves keep their progress.
+
 ## Why the opening works this way
 
 [The Prestige Tree's Booster and Generator definitions](https://github.com/Jacorb90/Prestige-Tree/blob/cec9198c8ce9a5c6d107179871cbe84fab92ae0d/js/layers.js#L281-L897) informed two decisions. Present the whole row so a player can pick by name, then give that choice time to matter. Automate an earlier loop as the next one asks for attention.

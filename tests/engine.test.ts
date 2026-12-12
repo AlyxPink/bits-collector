@@ -1,3 +1,4 @@
+import { scoreGoal } from '../src/lib/game/goals';
 import { previewPurchase } from '../src/lib/game/insights';
 import { describe, expect, test } from 'bun:test';
 import {
@@ -527,5 +528,34 @@ describe('Purchase previews', () => {
 		expect(previewPurchase(s, rates(s), 1, 0, true, false)).toBeDefined();
 		expect(previewPurchase(s, rates(s), 1, 0, false, true)).toBeDefined();
 		expect(encode(s, 0)).toEqual(before);
+	});
+});
+
+describe('Lifetime score target', () => {
+	test('starts empty and keeps logarithmic progress through resets and saves', () => {
+		const s = fresh();
+		expect(scoreGoal(s)).toEqual({ total: 0, target: 1e9, progress: 0, reached: false });
+		awaken(s);
+		advance(s, 0.5);
+		expect(scoreGoal(s).progress).toBeGreaterThan(0);
+		advance(s, 9.5);
+		expect(scoreGoal(s).progress).toBeCloseTo(1 / 9);
+		advance(s, 990);
+		const before = scoreGoal(s);
+		expect(before.progress).toBeCloseTo(1 / 3);
+		expect(collapse(s)).toBe(true);
+		expect(scoreGoal(s)).toEqual(before);
+		expect(scoreGoal(decode(encode(s, 0), 0).game)).toEqual(before);
+	});
+	test('keeps the billion visible until both the first echo and the score goal are achieved', () => {
+		const s = running();
+		s.lifetime = s.lifetime.add(1e9);
+		expect(scoreGoal(s)).toEqual({ total: 1e9, target: 1e9, progress: 1, reached: true });
+		s.resets = 1;
+		expect(scoreGoal(s)).toEqual({ total: 1e9, target: 1e10, progress: 0, reached: false });
+		s.lifetime = s.lifetime.mul(125);
+		expect(scoreGoal(s).target).toBe(1e12);
+		s.lifetime = s.lifetime.div(1000);
+		expect(scoreGoal(s).target).toBe(1e9);
 	});
 });

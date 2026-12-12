@@ -1,4 +1,3 @@
-import { scoreGoal } from '../src/lib/game/goals';
 import { previewPurchase } from '../src/lib/game/insights';
 import { describe, expect, test } from 'bun:test';
 import {
@@ -69,8 +68,8 @@ describe('First light', () => {
 		expect(s.levels[0][0]).toBe(1);
 		expect(upgrade(s, 0, 0)).toBe(true);
 		expect(rates(s).score).toBe(9);
-		expect(gate(s, 1)).toBe(160);
-		advance(s, 12);
+		expect(gate(s, 1)).toBe(600);
+		advance(s, 46);
 		expect(canOpen(s, 1)).toBe(false);
 		advance(s, 1);
 		expect(primary.every((i) => canOpen(s, i))).toBe(true);
@@ -81,13 +80,13 @@ describe('First light', () => {
 		s.owned[0][0] = true;
 		const saved = encode(s, 0);
 		const fast = decode(saved, 0).game;
-		advance(s, (Math.log(2) * 160) / 9);
-		expect(s.bits.toNumber()).toBeCloseTo(160, 8);
+		advance(s, (Math.log(2) * 600) / 9);
+		expect(s.bits.toNumber()).toBeCloseTo(600, 8);
 		expect(rates(s).clockRate).toBeCloseTo(18);
-		const offline = decode(saved, 16000).game;
-		for (let i = 0; i < 16 * 144; i++) advance(fast, 1 / 144);
+		const offline = decode(saved, 50000).game;
+		for (let i = 0; i < 50 * 144; i++) advance(fast, 1 / 144);
 		expect(fast.bits.toNumber()).toBeCloseTo(offline.bits.toNumber(), 7);
-		expect(fast.lifetime.toNumber()).toBeCloseTo(160 + 18 * (16 - (Math.log(2) * 160) / 9), 7);
+		expect(fast.lifetime.toNumber()).toBeCloseTo(600 + 18 * (50 - (Math.log(2) * 600) / 9), 7);
 	});
 	test('the signal fills each new core interval, then follows the next branch', () => {
 		const s = running();
@@ -102,7 +101,7 @@ describe('First light', () => {
 		expect(signal(s)).toEqual({ from: 72, to: 128, progress: 0 });
 		collapse(s);
 		expect(signal(s)).toEqual({ from: 0, to: 8, progress: 0 });
-		advance(s, 160);
+		advance(s, 600);
 		expect(unlock(s, 3)).toBe(true);
 		const target = gate(s, 2);
 		expect(signal(s)).toEqual({ from: 0, to: target, progress: 0 });
@@ -113,10 +112,10 @@ describe('First light', () => {
 	});
 	test('the first collapse is required even if a player waited past the first color', () => {
 		const s = running();
-		advance(s, 200);
+		advance(s, 800);
 		expect(unlock(s, 3)).toBe(false);
 		expect(collapse(s)).toBe(true);
-		expect(s.bank[0]).toBe(5);
+		expect(s.bank[0]).toBe(10);
 		expect(unlock(s, 3)).toBe(false);
 	});
 	test('a purchase commits to one choice even after overshooting the entire row', () => {
@@ -153,7 +152,7 @@ describe('First light', () => {
 		const s = running();
 		advance(s, 8);
 		collapse(s);
-		advance(s, 160);
+		advance(s, 600);
 		unlock(s, 1);
 		const before = s.cores;
 		expect(buy(s, 0, 0)).toBe(true);
@@ -307,9 +306,10 @@ describe('Channel interactions', () => {
 		s.pending = 3;
 		expect(rates(s).processing).toBe(3);
 		advance(s, 1);
-		expect(s.levels[1][0]).toBe(1);
+		// With Echoes open, Auto buys both an emitter and a heat sink.
+		expect(s.levels[1]).toEqual([1, 1]);
 		expect(s.credit).toBe(0);
-		expect(s.pending).toBeCloseTo((machines[1][0][2] - 3) * 0.25);
+		expect(s.pending).toBeCloseTo((machines[1][0][2] + machines[1][1][2] - 3) * 0.25);
 	});
 	test('two individually inferior changes improve matched RGB together', () => {
 		const s = rig();
@@ -528,34 +528,5 @@ describe('Purchase previews', () => {
 		expect(previewPurchase(s, rates(s), 1, 0, true, false)).toBeDefined();
 		expect(previewPurchase(s, rates(s), 1, 0, false, true)).toBeDefined();
 		expect(encode(s, 0)).toEqual(before);
-	});
-});
-
-describe('Lifetime score target', () => {
-	test('starts empty and keeps logarithmic progress through resets and saves', () => {
-		const s = fresh();
-		expect(scoreGoal(s)).toEqual({ total: 0, target: 1e9, progress: 0, reached: false });
-		awaken(s);
-		advance(s, 0.5);
-		expect(scoreGoal(s).progress).toBeGreaterThan(0);
-		advance(s, 9.5);
-		expect(scoreGoal(s).progress).toBeCloseTo(1 / 9);
-		advance(s, 990);
-		const before = scoreGoal(s);
-		expect(before.progress).toBeCloseTo(1 / 3);
-		expect(collapse(s)).toBe(true);
-		expect(scoreGoal(s)).toEqual(before);
-		expect(scoreGoal(decode(encode(s, 0), 0).game)).toEqual(before);
-	});
-	test('keeps the billion visible until both the first echo and the score goal are achieved', () => {
-		const s = running();
-		s.lifetime = s.lifetime.add(1e9);
-		expect(scoreGoal(s)).toEqual({ total: 1e9, target: 1e9, progress: 1, reached: true });
-		s.resets = 1;
-		expect(scoreGoal(s)).toEqual({ total: 1e9, target: 1e10, progress: 0, reached: false });
-		s.lifetime = s.lifetime.mul(125);
-		expect(scoreGoal(s).target).toBe(1e12);
-		s.lifetime = s.lifetime.div(1000);
-		expect(scoreGoal(s).target).toBe(1e9);
 	});
 });

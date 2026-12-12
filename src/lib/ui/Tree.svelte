@@ -13,11 +13,14 @@
 		readyCore,
 		revealed,
 	} from '../game/engine';
-	import { nodes, mixed, primary, upgrades } from '../game/content';
+	import { nodes, mixed, primary, prisms, upgrades } from '../game/content';
 	import { fmt, live } from '../game/format';
 	let { s, q, selected, pick }: { s: Game; q: Rates; selected: number; pick: (id: number) => void } =
 		$props();
 	const full = $derived(count(s, primary) === 3);
+	const prismReady = $derived(
+		count(s, primary) > 0 && !!prisms[s.prisms] && s.bits.gte(prisms[s.prisms].cost),
+	);
 	const corners = $derived(
 		full
 			? [
@@ -66,7 +69,7 @@
 	function notify(i: number) {
 		return (
 			(i === 7 && echo.ready) ||
-			(i === 0 && !count(s, primary) && readyCore(s) > 0) ||
+			(i === 0 && (prismReady || (!count(s, primary) && readyCore(s) > 0))) ||
 			upgrades[i].some(([, , cost], k) => revealed(s, i, k) && !s.owned[i][k] && funds(s, i) >= cost)
 		);
 	}
@@ -130,12 +133,16 @@
 								{#if ready}<Sparkles size={12} /> Open ·{' '}
 								{/if}{fmt(gate(s, i))} bits
 							</span>
+						{:else if i === 0 && prismReady}◇ Prism ready
 						{:else if i === 0}{fmt(s.bank[0])} {s.bank[0] === 1 ? 'core' : 'cores'}
 						{:else if i === 7}{echo.ready
 								? 'Ready'
 								: fmt(Math.floor(Math.min(100, (echo.total / echo.goal) * 100)), 0) + '%'}
 						{:else}+{fmt(q.flow[i])}/s{/if}
 					</span>
+					{#if s.owned[0][1] && s.lens === i && i > 0}
+						<span class="lens" title="Compound interest · Route in Collection">×{fmt(q.interest, 1)}</span>
+					{/if}
 				</button>
 			{/if}
 		{/each}
@@ -181,6 +188,14 @@
 	.map-tag {
 		left: 24px;
 		top: 20px;
+	}
+	.lens {
+		position: absolute;
+		bottom: calc(100% + 6px);
+		font: 500 12px var(--mono);
+		background: var(--bg);
+		padding: 2px 6px;
+		border-radius: 4px;
 	}
 	.map-foot {
 		bottom: 4%;

@@ -1,53 +1,55 @@
 <script lang="ts">
 	import Flag from 'lucide-svelte/icons/flag';
 	import Check from 'lucide-svelte/icons/check';
-	import { FIRST_SCORE_GOAL, type scoreGoal } from '../game/goals';
-	import { live } from '../game/format';
+	import type { scoreGoal } from '../game/goals';
+	import { fmt } from '../game/format';
 
-	let { goal }: { goal: ReturnType<typeof scoreGoal> } = $props();
+	let { goal, white }: { goal: ReturnType<typeof scoreGoal>; white: number } = $props();
 	const target = $derived(goal.target.toLocaleString('en-US'));
-	const initial = $derived(goal.target === FIRST_SCORE_GOAL);
+	const segments = $derived(Math.round(Math.log10(goal.target)));
 	const nextTick = $derived(10 ** Math.max(1, Math.floor(Math.log10(goal.total)) + 1));
-	const scaleHint = $derived(
+	const hint = $derived(
 		goal.reached
-			? 'Goal reached. Record your first echo to start the next target.'
-			: 'Lifetime production survives every reset. Logarithmic scale · Next mark at ' +
-					nextTick.toLocaleString('en-US') +
-					' bits.',
+			? 'First Light complete. You can keep playing after any reset.'
+			: goal.total >= goal.target
+				? 'Play an echo to finish First Light.'
+				: 'Only current bits count. Each mark is ×10. Next at ' + nextTick.toLocaleString('en-US') + ' bits.',
 	);
 </script>
 
-<div
-	class="score-goal"
-	class:reached={goal.reached}
-	title={initial ? scaleHint : 'Free play · Reach ten times the last lifetime target.'}
->
+<div class="score-goal" class:reached={goal.reached} title={hint}>
 	<div class="caption">
 		{#if goal.reached}<Check size={15} />{:else}<Flag size={14} />{/if}
 		<span>
-			{goal.reached ? 'Reached' : 'Reach'} <strong>{goal.target < 1e15 ? target : live(goal.target)}</strong> bits
+			{goal.reached ? 'Reached' : 'Reach'}
+			<strong class="full">{target}</strong><strong class="compact">{fmt(goal.target, 0)}</strong> bits
 		</span>
 	</div>
 	<div
 		class="track"
 		role="progressbar"
-		aria-label="Lifetime bit goal, logarithmic scale"
+		aria-label="First Light goal with an echo, logarithmic scale"
 		aria-valuenow={Math.floor(goal.progress * 100)}
-		aria-valuetext={Math.floor(goal.total).toLocaleString('en-US') + ' of ' + target + ' lifetime bits'}
+		aria-valuetext={goal.reached
+			? 'First Light complete'
+			: Math.floor(goal.total).toLocaleString('en-US') + ' of ' + target + ' bits this run'}
 	>
 		<div class="fill" style:transform={'scaleX(' + goal.progress + ')'}></div>
-		{#if initial}
-			{#each Array(8) as _, i}<i style:left={((i + 1) / 9) * 100 + '%'}></i>{/each}
-		{/if}
+		{#each Array(segments - 1) as _, i}<i style:left={((i + 1) / segments) * 100 + '%'}></i>{/each}
 	</div>
-	<small>{live(goal.total)} lifetime bits</small>
+	<small>
+		{#if goal.reached}First Light complete · Free play
+		{:else if white > 0}Echo on · White light +{fmt(white)} bits/s
+		{:else}In one run with an echo playing{/if}
+	</small>
 </div>
 
 <style>
 	.score-goal {
 		display: grid;
 		gap: 5px;
-		width: clamp(245px, 20vw, 350px);
+		width: max-content;
+		min-width: clamp(355px, 22vw, 400px);
 		flex: none;
 		text-align: center;
 	}
@@ -66,6 +68,20 @@
 		font-weight: 650;
 		font-size: 17px;
 		font-variant-numeric: tabular-nums;
+	}
+	.compact {
+		display: none;
+	}
+	@media (max-width: 999px) {
+		.score-goal {
+			min-width: 240px;
+		}
+		.full {
+			display: none;
+		}
+		.compact {
+			display: inline;
+		}
 	}
 	.track {
 		background: #303440;

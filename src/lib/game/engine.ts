@@ -9,13 +9,15 @@ import {
 	milestones,
 	channelGates,
 	mixerGates,
+	prisms,
 } from './content';
 
 const vector = () => nodes.map(() => 0);
 const rgb = () => [0, 0, 0];
 export const WINDOW = 30;
 export const BITS_PER_PRIMARY = 8;
-export const GOAL = 1500000;
+export const GOAL = 1.5e9;
+export const STAGE_GOAL = 1e17;
 export type Loop = { id: number; native: number[]; duration: number };
 export function fresh() {
 	return {
@@ -27,6 +29,9 @@ export function fresh() {
 		run: 0,
 		fraction: 0,
 		collapses: 0,
+		prisms: 0,
+		lens: 0,
+		completed: false,
 		cores: 0,
 		open: nodes.map((_, i) => i === 0),
 		bank: vector(),
@@ -119,6 +124,16 @@ export function collapse(s: Game) {
 	s.bits = new Decimal(0);
 	return true;
 }
+// Unlike opening a branch, refracting is optional. Rebuilding the same
+// signal cannot pay out the same cores again.
+export function refract(s: Game) {
+	const prism = prisms[s.prisms];
+	if (!s.started || !count(s, primary) || !prism || s.bits.lt(prism.cost)) return false;
+	harvest(s, readyCore(s));
+	s.bits = new Decimal(0);
+	s.prisms++;
+	return true;
+}
 export function gate(s: Game, id: number) {
 	if (primary.includes(id)) return channelGates[count(s, primary)] ?? 0;
 	if (mixed.includes(id)) return mixerGates[count(s, mixed)] ?? 0;
@@ -191,7 +206,16 @@ export function rates(s: Game) {
 	const brass = 0.18 * sockets * (1 + ye[1] * 0.12);
 	const resonance = 1 + 0.08 * harmonics * (1 + ma[1] * 0.15);
 	const live = s.record && !m[5] ? 1 : resonance;
+	const interest = (1 + Math.log10(1 + s.bank[0])) *
+		(s.prisms >= 2 ? 1 + 0.25 * s.discoveries.filter(Boolean).length : 1);
+	const lens = (id: number) => base[1] && s.lens === id ? interest : 1;
+	// Yellow feeds Blue, Cyan feeds Red and Magenta feeds Green.
+	const afterimage = primary.map((i) => {
+		const mix = [5, 6, 4][i - 1];
+		return s.prisms >= 4 && s.open[mix] ? 1 + s.route[mix - 4] / 50 : 1;
+	});
 	const boost =
+		(s.prisms >= 1 ? 2 : 1) *
 		(s.discoveries[2] ? 1 + 0.06 * (gr[0] + 3 + (e[2] ? 2 : 0)) : 1) *
 		(1 + 0.12 * clock[1]) *
 		(1 + 0.25 * deck[1]) *
@@ -199,7 +223,8 @@ export function rates(s: Game) {
 		(base[3] ? 1 + badgeCount * 0.05 : 1) *
 		(base[4] ? 1 + 0.15 * Math.min(s.resets, 10) : 1);
 	const amp = (i: number) =>
-		s.open[i] ? boost * (1 + brass * (s.target === i ? 1 : y[1] ? 0.2 : 0)) * (badges[i] === 3 ? 2 : 1) : 0;
+		s.open[i] ? boost * lens(i) * afterimage[i - 1] *
+			(1 + brass * (s.target === i ? 1 : y[1] ? 0.2 : 0)) * (badges[i] === 3 ? 2 : 1) : 0;
 
 	const emitters = 1 + red[0] + (e[1] ? 8 : 0);
 	const peak = 1 + 0.025 * Math.min(red[1], r[0] ? 36 : 12);
@@ -270,7 +295,6 @@ export function rates(s: Game) {
 		flow[i + 4] = amount * yieldMix[i] * mixedAmp * (badges[i + 4] === 3 ? 2 : 1);
 		return amount;
 	});
-	const interest = 1 + Math.log10(1 + s.bank[0]);
 	// Momentum previews the next permanent doubling while filling each RGB gate.
 	const target = channelGates[primaries];
 	const charge = target ? Math.min(1, s.bits.toNumber() / target) : 0;
@@ -280,17 +304,38 @@ export function rates(s: Game) {
 		(1 + clock[0] * 2) *
 		multiple *
 		(s.discoveries[1] ? 1 + 2 * heat : 1) *
-		(base[1] ? interest : 1) *
+		lens(0) *
 		(badges[0] === 3 ? 2 : 1);
 	const clockRate = baseClock * (base[0] ? 1 + charge : 1);
 	const slope = base[0] && target && charge < 1 ? baseClock / target : 0;
 	const mixScore = mixed.reduce((sum, id) => sum + flow[id] * (s.discoveries[4] ? 9 : 3), 0);
-	const match = base[2] ? 5 * BITS_PER_PRIMARY * Math.min(...gross) : 0;
+	const matchFactor = (s.prisms >= 3 ? 50 : 5) * BITS_PER_PRIMARY;
+	const match = base[2] ? matchFactor * Math.min(...gross) : 0;
+	// An echo supplies one component of white. Only the two other live
+	// channels can complete it. Playback never feeds the recording window.
+	let white = 0, whiteSource = 1, whiteLimit = 2;
+	for (const source of primary) {
+		const a = source % 3 + 1, b = a % 3 + 1;
+		const limit = native[a - 1] <= native[b - 1] ? a : b;
+		const value = echoes[source - 1] * native[limit - 1];
+		if (value > white) {
+			white = value;
+			whiteSource = source;
+			whiteLimit = limit;
+		}
+	}
 	const score = s.started
-		? clockRate + BITS_PER_PRIMARY * gross.reduce((sum, v) => sum + v, 0) + match + mixScore
+		? clockRate + BITS_PER_PRIMARY * gross.reduce((sum, v) => sum + v, 0) + match + mixScore + white
 		: 0;
-	const print = (s.record || m[5] ? resonance : 1) * (y[5] ? 1 + sockets * 0.01 : 1);
+	// Live already enters the samples once. Sending both stages to tape
+	// instead trades current income for stronger playback.
+	const tape = m[5] ? resonance : s.record ? resonance ** 2 : 1;
+	const print = tape * (y[5] ? 1 + sockets * 0.01 : 1) * (s.prisms >= 5 ? 2 : 1);
 	return {
+		white,
+		whiteSource,
+		whiteLimit,
+		afterimage,
 		momentum,
 		slope,
 		target,
@@ -303,6 +348,7 @@ export function rates(s: Game) {
 		score,
 		mixScore,
 		match,
+		matchFactor,
 		heat,
 		peak,
 		emitters,
@@ -416,10 +462,26 @@ export function upgrade(s: Game, id: number, k: number) {
 	return true;
 }
 
+function echoGoal(s: Game) {
+	return GOAL * (1 + Math.min(s.resets, 10)) ** 1.5;
+}
+export function echoLimit(s: Game, q: Rates) {
+	const goal = echoGoal(s);
+	let id = mixed[0], seconds = 0;
+	for (const i of mixed) {
+		if (s.made[i] >= goal) continue;
+		const eta = (goal - s.made[i]) / q.flow[i];
+		if (eta > seconds) {
+			id = i;
+			seconds = eta;
+		}
+	}
+	return { id, seconds };
+}
 export function previewEcho(s: Game) {
 	const native = rgb().map((_, i) => s.samples.reduce((sum, row) => sum + row[i], 0) / WINDOW);
 	const total = Math.min(...mixed.map((i) => s.made[i]));
-	const goal = GOAL * (1 + Math.min(s.resets, 10)) ** 1.5;
+	const goal = echoGoal(s);
 	const shardStep = s.resets + 1 >= milestones[7][2] ? 2 : 1;
 	const tier = Math.floor(Math.sqrt(total / goal));
 	const shards = tier * shardStep;
@@ -498,6 +560,7 @@ function tick(s: Game, dt: number, finishReceipt = false) {
 				: gap + (dt - untilFull) * (q.score + q.slope * gap);
 	}
 	s.bits = s.bits.add(earned);
+	if (!s.completed && q.white > 0 && s.bits.gte(STAGE_GOAL)) s.completed = true;
 	s.lifetime = s.lifetime.add(earned);
 	s.best = s.best.max(s.bits);
 	for (let i = 1; i < 7; i++) {
@@ -521,7 +584,11 @@ function tick(s: Game, dt: number, finishReceipt = false) {
 		}
 		if (count(s, primary)) harvest(s, readyCore(s));
 		for (let i = 0; i < 7; i++) {
-			if (s.auto[i] && badge(s, i) >= 2 && cost(s, i, 0) <= funds(s, i) * 0.45) buy(s, i, 0);
+			if (!s.auto[i] || badge(s, i) < 2) continue;
+			const limit = s.open[7] && i <= 3 ? machines[i].length : 1;
+			for (let k = 0; k < limit; k++) {
+				if (cost(s, i, k) <= funds(s, i) * 0.45) buy(s, i, k);
+			}
 		}
 	}
 }

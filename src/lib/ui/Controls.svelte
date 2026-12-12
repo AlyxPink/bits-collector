@@ -4,19 +4,22 @@
 		type Game,
 		type Rates,
 		green,
+		rates,
 		previewEcho,
-		toggleLoop,
+		echoLimit,
 		readyCore,
 		signal,
 		nextCore,
 		timeToSignal,
 		count,
 		collapse,
+		gate,
+		buy,
 	} from '../game/engine';
 	import { nodes, pairs, primary, mixed } from '../game/content';
-	import { fmt, live, time } from '../game/format';
+	import { fmt, live } from '../game/format';
+	import { estimate } from '../game/goals';
 	import ArrowRight from 'lucide-svelte/icons/arrow-right';
-	import Check from 'lucide-svelte/icons/check';
 	import Disc3 from 'lucide-svelte/icons/disc-3';
 	import RotateCw from 'lucide-svelte/icons/rotate-cw';
 	import Zap from 'lucide-svelte/icons/zap';
@@ -32,6 +35,25 @@
 		Array.from({ length: q.maxSize }, (_, i) => green(s, q.available, i + 1, q.heat) * q.greenAmp),
 	);
 	const n = $derived(count(s, primary));
+	const mixGoal = $derived(echo.ready ? echo.nextTier : echo.goal);
+	const clockRace = $derived.by(() => {
+		if (n || !s.owned[0][0] || !readyCore(s)) return '';
+		const copy = {
+			...s, bank: s.bank.slice(), made: s.made.slice(), peak: s.peak.slice(),
+			levels: [s.levels[0].slice(), ...s.levels.slice(1)],
+		};
+		if (!collapse(copy) || !buy(copy, 0, 0)) return '';
+		const target = gate(s, 1);
+		const keep = timeToSignal(s, q, target);
+		const reset = timeToSignal(copy, rates(copy), target);
+		return `First color · Push ${fmt(keep)}s · Reset & buy Clock ${fmt(reset)}s`;
+	});
+
+	function mixTime(i: number) {
+		const remaining = mixGoal - s.made[i];
+		if (remaining <= 0) return 'Ready';
+		return q.flow[i] ? estimate(remaining / q.flow[i]) : 'Paused';
+	}
 </script>
 
 {#snippet slider(
@@ -92,12 +114,43 @@
 				? 'Reset bits for +' + fmt(readyCore(s)) + (readyCore(s) === 1 ? ' core' : ' cores')
 				: 'Reset at ' + fmt(track.to) + ' bits'}
 		</button>
+		{#if clockRace}<p class="small">{clockRace}</p>{/if}
 	{/if}
 	<div class="line muted">
 		<span>Clock +{fmt(q.clockRate)} bits/s</span><span>
 			{fmt(s.cores)} total {s.cores === 1 ? 'core' : 'cores'}
 		</span>
 	</div>
+	{#if s.owned[0][1] && n}
+		{@const predictEcho = s.open[7] && !s.resets && echo.total < echo.goal}
+		<div class="line">
+			<span>Route interest <b>×{fmt(q.interest, 2)}</b></span>
+			<small>Projected bits/s{predictEcho ? ' · Mix ETA' : ''}</small>
+		</div>
+		<div class="lens">
+			{#each [0, ...primary].filter((i) => s.open[i]) as i}
+				{@const name = i === 0 ? 'Clock' : nodes[i].name}
+				{@const projection = s.lens === i ? q : rates({ ...s, lens: i })}
+				<button
+					class="chip"
+					class:on={s.lens === i}
+					style:--tone={nodes[i].color}
+					aria-pressed={s.lens === i}
+					aria-label={'Route interest to ' + name}
+					title={i === 0
+						? fmt(projection.clockRate) + ' bits/s from the Clock'
+						: fmt(projection.native[i - 1]) + ' live ' + nodes[i].mark + '/s'}
+					onclick={() => {
+						s.lens = i;
+						change('Unspent cores now boost ' + name + '.');
+					}}
+				>
+					{name}<small>{fmt(projection.score)}</small>
+					{#if predictEcho}<small>{estimate(echoLimit(s, projection).seconds)}</small>{/if}
+				</button>
+			{/each}
+		</div>
+	{/if}
 {:else if id === 1}
 	<div class="line">
 		<span>Power curve</span><strong>{q.emitters} {q.emitters === 1 ? 'emitter' : 'emitters'}</strong>
@@ -191,12 +244,22 @@
 		<span class="spacer"></span><strong>+{fmt(q.flow[id])}/s</strong>
 	</div>
 	{@render slider('Input share', s.route[id - 4], 0, 45, 5, '%', (v) => (s.route[id - 4] = v))}
-	<p class="small">Draws {fmt(q.feeds[id - 4])}/s from each color before recovery.</p>
+	<div class="line muted">
+		<span>Draws {fmt(q.feeds[id - 4])}/s from each before recovery.</span>
+		{#if s.open[7]}<span>{echo.ready ? 'Tier' : 'Echo'} · {mixTime(id)}</span>{/if}
+	</div>
 	<div class="line muted">
 		<span>Limited by {nodes[q.gross[pair[0] - 1] <= q.gross[pair[1] - 1] ? pair[0] : pair[1]].name}</span><b>
 			+{fmt(q.flow[id] * (s.discoveries[4] ? 9 : 3))} bits/s
 		</b>
 	</div>
+	{#if s.prisms >= 4}
+		{@const other = primary.find((i) => !pair.includes(i))!}
+		<div class="line muted">
+			<span>Afterimage · 2× input share</span>
+			<b style:color={nodes[other].color}>+{fmt((q.afterimage[other - 1] - 1) * 100)}% live {nodes[other].name}</b>
+		</div>
+	{/if}
 	{#if id === 4}
 		<div class="line">
 			<span>Focus +{fmt(q.brass * 100)}%</span>
@@ -221,7 +284,7 @@
 		</p>
 	{:else}
 		<div class="line">
-			<span>×{fmt(q.resonance, 2)} amplifier</span>
+			<span>{s.owned[6][5] ? 'Tape loop' : 'Amplifier'}</span>
 			<button
 				class="chip"
 				disabled={s.owned[6][5]}
@@ -231,7 +294,7 @@
 					change();
 				}}
 			>
-				Live RGB
+				Live RGB ×{fmt(q.resonance, 2)}
 			</button>
 			<button
 				class="chip"
@@ -242,9 +305,14 @@
 					change();
 				}}
 			>
-				Recording
+				Recording ×{fmt(q.resonance ** 2, 2)}
 			</button>
 		</div>
+		<p class="small">
+			{s.owned[6][5]
+				? 'Both boosts apply. The recording already includes the live boost.'
+				: 'Live also boosts samples. Recording trades the live boost for its square on samples.'}
+		</p>
 	{/if}
 {:else}
 	<div class="line">
@@ -257,8 +325,9 @@
 	</div>
 	{#each mixed as i}
 		<div class="goal" style:--tone={nodes[i].color}>
-			<b>{nodes[i].mark}</b>{@render meter(s.made[i] / (echo.ready ? echo.nextTier : echo.goal))}
-			<span>{s.made[i] >= (echo.ready ? echo.nextTier : echo.goal) ? 'Ready' : live(s.made[i])}</span>
+			<b>{nodes[i].mark}</b>{@render meter(s.made[i] / mixGoal)}
+			<span>{live(s.made[i])}</span>
+			<span title={fmt(q.flow[i]) + '/s · Time remaining at this rate'}>{mixTime(i)}</span>
 		</div>
 	{/each}
 	<button class="primary wide" disabled={!echo.ready} onclick={record}>
@@ -270,21 +339,47 @@
 		<span>Last {s.samples.length}s · {fmt(q.playback * 100)}% replay</span>
 		{#each echo.native as v, i}<b style:color={nodes[i + 1].color}>+{fmt(v * q.playback)}/s</b>{/each}
 	</div>
-	{#each s.loops as loop}
-		<button
-			class="loop"
-			class:on={s.active.includes(loop.id)}
-			aria-pressed={s.active.includes(loop.id)}
-			title={s.active.includes(loop.id) ? 'Stop playing this recording' : 'Play this recording'}
-			onclick={() => {
-				toggleLoop(s, loop.id);
-				change();
-			}}
-		>
-			{#if s.active.includes(loop.id)}<Check size={16} />{/if}Echo {loop.id}<small>
-				{time(loop.duration)}
-			</small><span class="spacer"></span>
-			{#each loop.native as v, i}<b style:color={nodes[i + 1].color}>+{fmt(v * q.playback)}</b>{/each}
-		</button>
-	{/each}
+	{#if s.active.length}
+		<div class="white">
+			<div class="line">
+				<span>White light</span><strong>+{fmt(q.white)} bits/s</strong>
+			</div>
+			<div class="line muted">
+				<span>Echo <b style:color={nodes[q.whiteSource].color}>{nodes[q.whiteSource].mark}</b>
+					{fmt(q.echoes[q.whiteSource - 1])}</span>
+				×
+				<span>Weaker live <b style:color={nodes[q.whiteLimit].color}>{nodes[q.whiteLimit].mark}</b>
+					{fmt(q.native[q.whiteLimit - 1])}</span>
+			</div>
+		</div>
+	{:else if s.resets}
+		<p class="small">Select a recording to restore white light.</p>
+	{:else}
+		<p class="small">A strong red echo pairs with live green and blue. Boost the weaker of the two.</p>
+	{/if}
 {/if}
+
+<style>
+	.lens {
+		display: flex;
+		gap: 6px;
+	}
+	.lens button {
+		flex: 1;
+		min-width: 0;
+		flex-direction: column;
+		gap: 2px;
+		padding: 6px 0;
+		color: var(--tone);
+	}
+	.lens button.on small {
+		color: var(--ink);
+	}
+	.white {
+		display: grid;
+		gap: 6px;
+		padding-top: 9px;
+		border-top: 1px solid var(--line);
+		--tone: var(--ink);
+	}
+</style>

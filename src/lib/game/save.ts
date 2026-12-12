@@ -1,6 +1,6 @@
 import Decimal from 'break_eternity.js';
 import { advance, fresh, type Game } from './engine';
-import { machines } from './content';
+import { machines, prisms } from './content';
 
 export const KEY = 'bits-collector:first-light:1';
 export const BACKUP = KEY + ':backup';
@@ -32,6 +32,11 @@ export function decode(text: string, now = Date.now()) {
 	if (text.length > 100000) reject();
 	const data = JSON.parse(text);
 	const s: Game = data?.game;
+	if (s && typeof s === 'object') {
+		if (s.prisms === undefined) s.prisms = 0;
+		if (s.lens === undefined) s.lens = 0;
+		if (s.completed === undefined) s.completed = false;
+	}
 	if (s && typeof s === 'object' && s.lent === undefined) s.lent = s.loan > 0;
 	if (s && typeof s === 'object' && s.discoveries === undefined) s.discoveries = fresh().discoveries;
 	if (
@@ -45,6 +50,9 @@ export function decode(text: string, now = Date.now()) {
 	const integer = (n: number, max: number) => Number.isInteger(n) && n >= 0 && n <= max;
 	if (
 		!s.open[0] ||
+		!integer(s.prisms, prisms.length) ||
+		!integer(s.lens, 3) ||
+		!s.open[s.lens] ||
 		s.fraction >= 1 ||
 		!integer(s.drive * 2, s.owned[1][0] ? 600 : 400) ||
 		s.drive < 5 ||
@@ -72,6 +80,7 @@ export function decode(text: string, now = Date.now()) {
 	)
 		reject();
 	const elapsed = s.started ? Math.min(28800, Math.max(0, (now - data.now) / 1000)) : 0;
+	const completed = s.completed;
 	advance(s, elapsed);
-	return { game: s, elapsed };
+	return { game: s, elapsed, wonOffline: !completed && s.completed };
 }

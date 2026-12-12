@@ -11,11 +11,13 @@
 		funds,
 		quote,
 		revealed,
+		toggleLoop,
 	} from '../game/engine';
 	import { nodes, machines, upgrades, milestones, units } from '../game/content';
 	import { experiment, effectNow, previewPurchase } from '../game/insights';
-	import { fmt, live } from '../game/format';
+	import { fmt, live, time } from '../game/format';
 	import Controls from './Controls.svelte';
+	import Prism from './Prism.svelte';
 	let {
 		s,
 		q,
@@ -40,6 +42,12 @@
 	const shown = $derived(upgrades[id].filter((_, k) => revealed(s, id, k)).length);
 	const rank = $derived(badge(s, id));
 	const amount = $derived(funds(s, id));
+	const hasPrimary = $derived(s.open[1] || s.open[2] || s.open[3]);
+	const autoScope = $derived(s.open[7] && id <= 3 ? 'each generator' : machines[id][0][0]);
+	const autoDetail = $derived(
+		'Buy one level of ' + autoScope + ' per second. Each purchase can cost up to 45% of the current balance.' +
+			(id <= 3 && !s.open[7] ? ' Open all mixes to automate every generator here.' : ''),
+	);
 	let hovered = $state<{ panel: number; k: number; oneTime: boolean }>();
 	const preview = $derived(
 		hovered?.panel === id
@@ -62,7 +70,7 @@
 				]
 			: [
 					'Buy multiple levels in one purchase.',
-					'Unlock automatic purchases of ' + machines[id][0][0] + '.',
+					'Unlock automatic purchases of ' + autoScope + '.',
 					'Double ' + (id === 0 ? 'clock' : node.name) + ' production.',
 				],
 	);
@@ -74,7 +82,10 @@
 <section class="panel" style:--tone={node.color} aria-label={node.name + ' controls'}>
 	<div class="panel-content">
 		<div class="line">
-			<span class="eyebrow">{String(id + 1).padStart(2, '0')} / {node.kind}</span>
+			<span class="eyebrow">
+				{String(id + 1).padStart(2, '0')} / {node.kind}
+				{#if id > 0 && s.owned[0][1] && s.lens === id} · Interest ×{fmt(q.interest, 2)}{/if}
+			</span>
 			{#if id > 0 && id < 7}<b>
 					{#if id <= 3}{fmt(q.gross[id - 1] * BITS_PER_PRIMARY)} bits/s ·
 					{/if}+{fmt(q.flow[id])}
@@ -86,11 +97,17 @@
 			<strong>{id === 0 || id === 7 ? fmt(s.bank[id], 0) : live(s.bank[id])} {unit(id, s.bank[id])}</strong>
 		</div>
 		<p class="hint">
-			{id === 0 && (s.open[1] || s.open[2] || s.open[3])
-				? 'Each new signal record pays cores automatically. Spend them freely without resetting your bits.'
-				: node.hint}
+			{#if id === 0 && hasPrimary}
+				New signal records pay cores automatically. {s.owned[0][1]
+					? 'Unspent cores boost one live channel or your Clock. Switch freely.'
+					: 'Spending cores keeps your bits intact.'}
+			{:else if id === 7 && s.resets}
+				White light uses the best pairing of one echo color and the weaker of the other two live colors.
+			{:else}
+				{node.hint}
+			{/if}
 		</p>
-		<div class="workbench">
+		<div class="workbench" class:with-prism={id === 0 && hasPrimary}>
 			<div class="tune">
 				<Controls {s} {q} {id} {change} {record} />
 			</div>
@@ -103,10 +120,11 @@
 						<button
 							class="chip"
 							class:on={s.auto[id]}
-							title="Buy one level of the first generator per second if it costs at most 45% of your funds."
+							title={autoDetail}
+							aria-pressed={s.auto[id]}
 							onclick={() => {
 								s.auto[id] = !s.auto[id];
-								change('Automatic ' + machines[id][0][0] + ' purchases ' + (s.auto[id] ? 'on' : 'off') + '.');
+								change(s.auto[id] ? autoDetail : 'Automatic purchases off for ' + node.name + '.');
 							}}
 						>
 							Auto {s.auto[id] ? 'on' : 'off'}
@@ -119,7 +137,7 @@
 				<div class="purchases">
 					{#each machines[id] as [name, effect], k}
 						{@const deal = quote(s, id, k, bulk && rank > 0 && id !== 7)}
-						{#if id !== 0 || !k || s.open[1] || s.open[2] || s.open[3]}
+						{#if id !== 0 || !k || hasPrimary}
 							<button
 								class="purchase"
 								{...explain(k, false)}
@@ -146,8 +164,31 @@
 						{/if}
 					{/each}
 				</div>
+				{#if id === 7}
+					{#each s.loops as loop}
+						<button
+							class="loop"
+							class:on={s.active.includes(loop.id)}
+							aria-pressed={s.active.includes(loop.id)}
+							title={s.active.includes(loop.id) ? 'Stop playing this recording' : 'Play this recording'}
+							onclick={() => {
+								toggleLoop(s, loop.id);
+								change();
+							}}
+						>
+							{#if s.active.includes(loop.id)}<Check size={16} />{/if}Echo {loop.id}
+							<small>{time(loop.duration)}</small><span class="spacer"></span>
+							{#each loop.native as v, i}<b style:color={nodes[i + 1].color}>+{fmt(v * q.playback)}</b>{/each}
+						</button>
+					{/each}
+				{:else if rank >= 2}
+					<small title={autoDetail}>Auto · {autoScope} · +1/s at ≤45% of balance</small>
+				{/if}
 			</div>
 		</div>
+		{#if id === 0 && hasPrimary}
+			<Prism {s} {q} {change} />
+		{/if}
 		{#if trial}
 			<div class="experiment" class:done={s.discoveries[id]}>
 				{#if s.discoveries[id]}
@@ -185,7 +226,13 @@
 						}}
 					>
 						<h3>{name}</h3>
-						<span>{effect}</span>
+						<span>
+							{#if id === 0 && k === 2 && s.prisms >= 3}
+								With Alignment, gain {q.matchFactor}× your lowest RGB rate as extra bits/s.
+							{:else}
+								{effect}
+							{/if}
+						</span>
 						<b>
 							{#if owned}<Check size={15} /> {effectNow(s, q, id, k) ?? 'Installed'}{:else}<ArrowUp
 									size={15}
@@ -218,3 +265,11 @@
 		</div>
 	</div>
 </section>
+
+<style>
+	.workbench.with-prism {
+		border-bottom: 0;
+		margin-bottom: 0;
+		padding-bottom: 0;
+	}
+</style>

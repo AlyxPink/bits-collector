@@ -1,5 +1,5 @@
 import { buy, upgrade, rates, choose, type Game, type Rates } from './engine';
-import { machines, upgrades } from './content';
+import { machines, nodes, upgrades } from './content';
 import { fmt } from './format';
 
 export function experiment(s: Game, q: Rates, id: number) {
@@ -60,7 +60,7 @@ export function effectNow(s: Game, q: Rates, id: number, k: number) {
 		case 0:
 			return [
 				x(q.momentum) + ' clock',
-				x(q.interest) + ' clock',
+				x(q.interest) + ' ' + (s.lens ? nodes[s.lens].name : 'Clock'),
 				'+' + fmt(q.match) + ' bits/s',
 				pct(q.badgeCount * 5) + ' RGB',
 				pct(15 * Math.min(s.resets, 10)) + ' RGB',

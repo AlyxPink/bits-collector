@@ -1,26 +1,23 @@
-import { canOpen, count, gate, previewEcho, readyCore, badge, type Game } from './engine';
-import { fmt } from './format';
-import { mixed, nodes, primary, upgrades } from './content';
+import { STAGE_GOAL, canOpen, count, gate, previewEcho, readyCore, badge, rates, echoLimit, type Game } from './engine';
+import { fmt, time } from './format';
+import { mixed, nodes, pairs, primary, prisms, upgrades } from './content';
 
-export const FIRST_SCORE_GOAL = 1_000_000_000;
-
-// Count all bits produced, including the ones spent on earlier branches.
-// The first nine orders of magnitude share a track. In free play each
-// subsequent track covers a single order of magnitude.
 export function scoreGoal(s: Game) {
-	const total = s.lifetime.toNumber();
-	let target = FIRST_SCORE_GOAL;
-	if (s.resets) {
-		while (total >= target) target *= 10;
-	}
-	const start = target === FIRST_SCORE_GOAL ? 1 : target / 10;
-	// Start moving at ignition while keeping the first tick exactly at ten bits.
+	const total = s.started ? s.bits.toNumber() : 0;
+	// Each segment spans a power of ten. Start moving with the first bit.
 	const value = total < 10 ? 1 + 0.9 * total : total;
-	const progress = Math.log(value / start) / Math.log(target / start);
-	return { total, target, progress: Math.min(1, progress), reached: total >= target };
+	const progress = s.completed ? 1 : Math.min(1, Math.log(value) / Math.log(STAGE_GOAL));
+	return { total, target: STAGE_GOAL, progress, reached: s.completed };
 }
 
-export function goal(s: Game) {
+export function estimate(seconds: number) {
+	if (!Number.isFinite(seconds)) return 'stalled';
+	if (seconds >= 86400) return Math.ceil(seconds / 86400) + 'd';
+	if (seconds < 60) return Math.ceil(seconds) + 's';
+	return time(Math.ceil(seconds));
+}
+
+export function goal(s: Game, q = rates(s)) {
 	if (!s.started) return { label: 'One bit is waiting for you.', id: 0 };
 	if (!s.collapses)
 		return {
@@ -47,7 +44,7 @@ export function goal(s: Game) {
 				return { label: 'Buy a Clock for 1 core to gain 2 more bits per second.', id: 0 };
 			if (!s.owned[0][0] && remaining <= 0)
 				return {
-					label: 'Momentum triples your Clock. Save your bits after buying it to keep accelerating.',
+					label: 'Buy Momentum to triple your Clock. Each new Clock level will get the same boost.',
 					id: 0,
 				};
 			if (!s.owned[0][0] && s.levels[0][0] === 1)
@@ -60,9 +57,35 @@ export function goal(s: Game) {
 								: 'At 32 bits, reset for 2 cores to buy Momentum. Or save for your first color.',
 					id: 0,
 				};
-			return { label: 'Keep your bits until ' + fmt(gate(s, next)) + ' to choose your first color.', id: 0 };
+			return {
+				label: 'Reset for another Clock level or push to ' + fmt(gate(s, next)) + ' bits to choose your first color.',
+				id: 0,
+			};
 		}
-		const experiment = row.find((i) => s.open[i] && !s.discoveries[i]);
+		const prism = prisms[s.prisms];
+		if (prism && s.bits.gte(prism.cost))
+			return {
+				label: `Reset bits for ${prism.name} in Collection or keep pushing for ${fmt(gate(s, next))} bits.`,
+				id: 0,
+			};
+		// Once the next gate is distant, surface the neglected lever behind
+		// the bottleneck, even if its node belongs to a previous row.
+		const slow = (gate(s, next) - s.bits.toNumber()) / q.score > 90;
+		if (slow && !s.owned[0][1] && s.bank[0] >= 6)
+			return { label: 'Compound interest lets you direct unspent cores into a color. Compare rates in Collection.', id: 0 };
+		const weakest = q.gross.indexOf(Math.min(...q.gross)) + 1;
+		if (slow && row === mixed && s.owned[0][2]) {
+			const color = nodes[weakest].name;
+			if (weakest === 2 && s.size === 1 && q.available >= 5)
+				return { label: 'Green limits Color match. Compare larger groups in Green to multiply your combinations.', id: 2 };
+			if (weakest === 3 && q.d === 0)
+				return { label: 'Blue limits Color match. Try indexing some data with Dictionary slots.', id: 3 };
+			if (s.lens !== weakest && s.owned[0][1])
+				return { label: `${color} limits Color match. Compare interest targets in Collection.`, id: 0 };
+		}
+		const experiment = [...row, ...primary].find((i) => s.open[i] && !s.discoveries[i]);
+		if (slow && !experiment && s.owned[0][1] && !s.lens)
+			return { label: 'Your Clock has the interest bonus. Compare the projected color rates in Collection.', id: 0 };
 		return {
 			label:
 				'Next ' +
@@ -76,27 +99,36 @@ export function goal(s: Game) {
 			id: experiment ?? 0,
 		};
 	}
-	const echo = previewEcho(s);
-	if (echo.ready) return { label: 'Echo ready. Record your signal and start a new run.', id: 7 };
-	const idle = mixed.find((i) => !s.route[i - 4] && s.made[i] < echo.goal);
-	if (idle)
+	if (s.completed)
+		return { label: 'Free play · Try a different recording or push your best signal.', id: 7 };
+	if (s.resets) {
+		if (!s.active.length)
+			return { label: 'Play a recording in Echoes to combine its RGB with your live colors.', id: 7 };
+		if (s.bank[7] >= 1 && !s.levels[7][0])
+			return { label: 'Spend a shard on Gain in Echoes to strengthen playback and white light.', id: 7 };
+		const source = nodes[q.whiteSource].name;
+		const limit = nodes[q.whiteLimit].name;
+		const eta = estimate(Math.max(0, STAGE_GOAL - s.bits.toNumber()) / q.score);
 		return {
-			label: 'Raise Input share in ' + nodes[idle].name + ' to start producing this mix again.',
-			id: idle,
+			label: `${source} echo · Boost live ${limit} for more white light. ${eta} to goal at this rate.`,
+			id: q.whiteLimit,
 		};
-	const bottleneck = mixed.find((i) => s.made[i] === echo.total)!;
+	}
+	const echo = previewEcho(s);
+	if (echo.ready) return { label: 'Echo ready. Record your RGB to combine it with your next build.', id: 7 };
+	if (echo.total >= echo.goal)
+		return { label: 'Fill the 30-second recording with all three signals.', id: 7 };
+	const { id, seconds } = echoLimit(s, q);
+	const mix = nodes[id].name;
+	if (!s.route[id - 4])
+		return { label: 'Raise Input share in ' + mix + ' to start producing this mix again.', id };
+	const [a, b] = pairs[id - 4];
+	const limit = q.gross[a - 1] <= q.gross[b - 1] ? a : b;
+	const eta = Number.isFinite(seconds) ? estimate(seconds) + ' left' : 'stalled';
+	const routeHint = s.route[id - 4] < 45 ? ' or raise Input share' : '';
 	return {
-		label:
-			echo.total >= echo.goal
-				? 'Fill the 30-second recording with all three signals.'
-				: 'Produce ' +
-					fmt(echo.goal) +
-					' of each mix for an echo. ' +
-					nodes[bottleneck].name +
-					' is at ' +
-					fmt(echo.total) +
-					'.',
-		id: 7,
+		label: `Echo needs ${fmt(echo.goal)} of each mix. ${mix} · ${eta}. Boost ${nodes[limit].name}${routeHint}.`,
+		id,
 	};
 }
 export function awards(s: Game) {
@@ -115,6 +147,7 @@ export function awards(s: Game) {
 			nodes.filter((_, i) => badge(s, i) >= 2 && i < 7).length >= 3,
 		],
 		['Rewind', 'Record an echo.', s.resets > 0],
+		['White light', 'Reach ' + STAGE_GOAL.toLocaleString('en-US') + ' bits with an echo playing.', s.completed],
 		['Duet', 'Unlock the second playback deck.', s.owned[7][0]],
 		['Completionist', 'Own every upgrade.', upgrades.every((row, i) => row.every((_, j) => s.owned[i][j]))],
 	] as const;

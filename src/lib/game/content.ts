@@ -46,7 +46,7 @@ export const nodes = [
 		mark: 'M',
 		kind: 'Resonance',
 		color: '#fa83d9',
-		hint: 'Mix red and blue. Amplify live RGB for more bits now, or boost the recording for your next run.',
+		hint: 'Mix red and blue. Live boosts both output and samples. Recording gives up the live boost to apply it twice to samples.',
 	},
 	{
 		name: 'Echoes',
@@ -63,8 +63,16 @@ export const pairs = [
 ];
 export const primary = [1, 2, 3],
 	mixed = [4, 5, 6];
-export const channelGates = [160, 28000, 520000];
-export const mixerGates = [1800000, 9300000, 85000000];
+export const channelGates = [600, 120_000, 5_000_000];
+export const mixerGates = [160_000_000, 3e9, 40e9];
+
+export const prisms = [
+	{ cost: 30_000, name: 'Refraction', effect: 'Double live RGB.' },
+	{ cost: 1_500_000, name: 'Dispersion', effect: 'Each discovery adds 25% to the interest multiplier.' },
+	{ cost: 50_000_000, name: 'Alignment', effect: 'Multiply the Color match bonus by 10.' },
+	{ cost: 1.5e9, name: 'Afterimage', effect: 'Each mix boosts its missing primary by twice its input share.' },
+	{ cost: 12e9, name: 'Exposure', effect: 'Double new recording samples.' },
+];
 
 export type Machine = [name: string, effect: string, cost: number, growth: number, limit: number];
 export const machines: Machine[][] = [
@@ -113,7 +121,7 @@ export const upgrades: Upgrade[][] = [
 			'Triple the Clock. It doubles as you approach each primary and keeps the boost when you open it.',
 			2,
 		],
-		['Compound interest', 'Multiply Clock output by 1 + log₁₀(1 + unspent cores).', 6],
+		['Compound interest', 'Aim 1 + log₁₀(1 + unspent cores) at the Clock or one live color.', 6],
 		['Color match', 'Gain 40× your lowest RGB rate as extra bits/s.', 16],
 		['Feedback', 'Each milestone adds 5% to live RGB.', 35],
 		['Afterglow', '+15% live RGB per echo ever recorded, up to +150%.', 60],

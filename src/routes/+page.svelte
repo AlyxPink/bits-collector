@@ -67,8 +67,10 @@
 	const q = $derived(rates(s));
 	const echo = $derived(previewEcho(s));
 	const achievements = $derived(awards(s));
-	const next = $derived(goal(s));
+	const next = $derived(goal(s, q));
 	const objective = $derived(scoreGoal(s));
+	const target = $derived(objective.target.toLocaleString('en-US'));
+	let victoryPending = $state(false);
 	const intro = $derived(s.cores === 0 && !s.resets);
 	const running = $derived(s.started);
 	const meter = $derived(signal(s));
@@ -123,12 +125,13 @@
 		clock = now;
 		if (!s.started || dt <= 0) return;
 		const previous = s.discoveries.slice();
-		const { target, reached } = objective;
+		const wasComplete = s.completed;
 		advance(s, dt);
 		const found = s.discoveries.findIndex((value, i) => value && !previous[i]);
 		s = { ...s };
-		if (!reached && objective.total >= target) {
-			notice('Goal reached · ' + target.toLocaleString('en-US') + ' lifetime bits!');
+		if (!wasComplete && s.completed) {
+			victoryPending = true;
+			save();
 			sound(7);
 		} else if (found !== -1) {
 			notice(nodes[found].name + ' discovered · ' + experiment(s, q, found)?.reward + '.');
@@ -136,6 +139,13 @@
 		}
 		if (now - lastSaved >= 5000) save();
 	}
+	// If another dialog is open, celebrate when the player closes it.
+	$effect(() => {
+		if (victoryPending && !modal) {
+			victoryPending = false;
+			if (s.completed) show('First Light complete');
+		}
+	});
 	// Only the display cadence depends on refresh rate. Elapsed wall time
 	// also covers suspended frames, including a return from another tab.
 	$effect(() => {
@@ -156,6 +166,7 @@
 			if (text) {
 				const loaded = decode(text, clock);
 				s = loaded.game;
+				victoryPending = loaded.wonOffline;
 				const previous = Number(sessionStorage.getItem(KEY + ':node'));
 				if (s.open[previous]) selected = previous;
 				if (loaded.elapsed >= 10)
@@ -163,7 +174,9 @@
 			}
 		} catch {
 			try {
-				s = decode(localStorage.getItem(BACKUP) ?? '', clock).game;
+				const loaded = decode(localStorage.getItem(BACKUP) ?? '', clock);
+				s = loaded.game;
+				victoryPending = loaded.wonOffline;
 				notice('Loaded your backup save.');
 			} catch {
 				notice('Could not read the previous save.');
@@ -193,7 +206,6 @@
 	}
 	function close() {
 		dialog.close();
-		modal = '';
 	}
 	function pick(id: number) {
 		if (!s.open[id]) {
@@ -271,6 +283,7 @@
 			const result = decode(text);
 			if (!confirm('Replace your current run with this save?')) return;
 			s = result.game;
+			victoryPending = result.wonOffline;
 			selected = 0;
 			clock = Date.now();
 			save(true);
@@ -304,7 +317,7 @@
 				</button>
 			{/if}
 		</div>
-		<ScoreGoal goal={objective} />
+		<ScoreGoal goal={objective} white={q.white} />
 		<div class="header-right">
 			{#if !intro}
 				<div class="wallet">
@@ -403,9 +416,13 @@
 					{nodes[i + 1].mark} +{fmt(v * q.playback)}/s
 				</b>{/each}
 		</div>
+		<p>
+			<strong>White light</strong> pairs one recorded color with the other two live colors. A strong red
+			recording rewards building up green and blue next.
+		</p>
 		<p><strong>Reset</strong> bits, cores, all six color stocks, generators and credits.</p>
 		<p>
-			<strong>Keep</strong> all channels, upgrades, discoveries, milestones, automation, deck modules and retained
+			<strong>Keep</strong> all channels, prisms, upgrades, discoveries, milestones, automation, deck modules and retained
 			recordings.
 		</p>
 		{#if s.loops.length >= 3}
@@ -453,20 +470,40 @@
 		</svg>
 		<h3>Echo {s.resets} is playing.</h3>
 		<p>
-			{s.resets === 1
-				? 'First Light complete. Your colors are already producing from the recording. Try a different focus and spend your shards in Echoes.'
-				: 'Your new build is already collecting bits alongside you.'}
+			Your strongest combination uses <strong>{nodes[q.whiteSource].name} playback</strong>.
+			Grow live <strong>{nodes[q.whiteLimit].name}</strong> to increase white light.
+			Spend shards here to improve your recordings.
 		</p>
 		<p>Last run {time(s.loops[0].duration)} · Best {time(s.fast)}</p>
 		<button
 			class="wide primary"
 			onclick={() => {
 				close();
-				pick(0);
+				pick(7);
 			}}
 		>
 			Continue <ArrowRight size={16} />
 		</button>
+	{:else if modal === 'First Light complete'}
+		<svg class="white-light" viewBox="0 0 300 92" aria-hidden="true">
+			<g fill="none" stroke-width="2">
+				{#each primary as i}
+					<path stroke={nodes[i].color} d={'M0 ' + (46 + (i - 2) * 31) + ' H70 L132 46'} />
+				{/each}
+				<path stroke="white" d="M168 46 H300" />
+			</g>
+			<g fill="white" stroke="#12141d" stroke-width="2">
+				<path d="M150 18 178 32 150 46 122 32Z" />
+				<path d="M122 32 150 46 150 76 122 62Z" />
+				<path d="M150 46 178 32 178 62 150 76Z" />
+			</g>
+		</svg>
+		<p>
+			You reached <strong>{target} bits</strong> in a single run with an echo playing.
+			Your live colors and a recording created white light.
+		</p>
+		<p>Keep your progress, experiment with recordings and see how far your signal can go.</p>
+		<button class="wide primary" onclick={close}>Continue in free play <ArrowRight size={16} /></button>
 	{:else if modal === 'Statistics'}
 		<div class="line">Time online & away <b>{time(s.time)}</b></div>
 		<div class="line">Lifetime bits <b>{fmt(s.lifetime)}</b></div>
@@ -479,6 +516,9 @@
 			</div>
 		{/each}
 		<div class="line">Bits from mixes <b>+{fmt(q.mixScore)}/s</b></div>
+		{#if s.resets}
+			<div class="line">White light <b>+{fmt(q.white)}/s</b></div>
+		{/if}
 		{#if s.owned[0][2]}<div class="line">Color match <b>+{fmt(q.match)}/s</b></div>{/if}
 		<div class="line">Collapses / echoes <b>{s.collapses} / {s.resets}</b></div>
 		{#if s.resets}<div class="line">First echo <b>{time(s.firstEcho)}</b></div>{/if}
@@ -535,9 +575,8 @@
 		<button class="wide" onclick={close}>Cancel</button>
 	{:else if modal === 'How to play'}
 		<p>
-			<strong>Reach one billion lifetime bits.</strong> Every bit you produce counts, even after resets. Each segment
-			of the first bar represents a tenfold increase. Once you reach the goal and record an echo, free play sets
-			a new target at each power of ten.
+			<strong>Reach {target} bits in one run with an echo playing.</strong> Each segment marks a
+			tenfold increase. A reset clears the bar. Once you finish First Light, free play stays unlocked.
 		</p>
 		<p>
 			<strong>Ignite once.</strong> Bits accumulate on their own. Reset bits to collect cores. Waiting longer can
@@ -550,19 +589,44 @@
 			first color automates core collection.
 		</p>
 		<p>
-			<strong>Follow the signal.</strong> Each unit of RGB adds {BITS_PER_PRIMARY} bits, even when routed to a mix.
-			A mix diverts some of its two inputs and adds {s.discoveries[4] ? 9 : 3} bits per unit produced. Adjust the
-			share if a channel is starved.
+			<strong>Save or spend.</strong> Compound interest boosts the Clock or one live primary.
+			Switch its target in Collection. Spending cores weakens that bonus.
+			After your first color, you can reset bits in Collection for permanent prisms.
 		</p>
 		<p>
-			<strong>Listen for an echo.</strong> Produce enough of all three mixes to record a run. A dot on a node means
-			a new upgrade or reset is available.
+			<strong>Follow the signal.</strong> Each unit of RGB adds {BITS_PER_PRIMARY} bits, even when routed to a mix.
+			A mix diverts some of its two inputs and adds {s.discoveries[4] ? 9 : 3} bits per unit produced. Adjust the
+			share if a channel is starved. With Afterimage, raising a mix’s share also boosts the third color.
+		</p>
+		<p>
+			<strong>Record an echo.</strong> Produce enough of all three mixes to replay your last 30 seconds
+			of live RGB in a new run. White light adds bits/s by multiplying one replayed color by the weaker
+			of the two other live colors. The strongest of the three combinations wins automatically.
 		</p>
 		<small>0 Collection · R G B Y C M Channels · E Echoes · P Collapse · ? Help</small>
 	{/if}
 </dialog>
 
 <style>
+	.white-light {
+		height: 92px;
+		filter: drop-shadow(0 0 10px #dceaff55);
+	}
+	.white-light path[stroke] {
+		stroke-dasharray: 150;
+		animation: converge 700ms ease-out both;
+	}
+	.white-light path[stroke='white'] {
+		animation-delay: 600ms;
+	}
+	@keyframes converge {
+		from {
+			stroke-dashoffset: 150;
+		}
+		to {
+			stroke-dashoffset: 0;
+		}
+	}
 	.header-left,
 	.header-right {
 		display: contents;

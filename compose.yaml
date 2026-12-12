@@ -1,0 +1,14 @@
+name: bits-collector
+services:
+  preview:
+    image: oven/bun:1.3.11
+    working_dir: /game
+    volumes:
+      - .:/game
+      - packages:/game/node_modules
+    ports:
+      - "127.0.0.1:18532:5173"
+    command: sh -c 'bun install --frozen-lockfile && bun --bun run dev --host 0.0.0.0 --strictPort'
+    restart: unless-stopped
+volumes:
+  packages:

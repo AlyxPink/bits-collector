@@ -1,41 +1,533 @@
 <script lang="ts">
-  import NavigationBar from "$lib/components/layout/NavigationBar.svelte";
-  import WidgetsArea from "$lib/components/layout/WidgetsArea.svelte";
-  import GrindingArea from "$lib/components/layout/GrindingArea.svelte";
-  import BuyingArea from "$lib/components/layout/BuyingArea.svelte";
-  import SettingsModal from "$lib/components/settings/SettingsModal.svelte";
+	import { onMount, tick } from 'svelte';
+	import {
+		Activity,
+		ArrowRight,
+		ChevronRight,
+		CircleHelp,
+		Download,
+		FolderUp,
+		Power,
+		RotateCw,
+		Settings2,
+		Trophy,
+		Volume2,
+		VolumeX,
+		X,
+	} from 'lucide-svelte';
+	import Bit from '$lib/ui/Bit.svelte';
+	import Panel from '$lib/ui/Panel.svelte';
+	import Tree from '$lib/ui/Tree.svelte';
+	import {
+		fresh,
+		advance,
+		awaken,
+		rates,
+		readyCore,
+		collapse,
+		canOpen,
+		unlock,
+		gate,
+		recordEcho,
+		previewEcho,
+		signal,
+		BITS_PER_PRIMARY,
+	} from '$lib/game/engine';
+	import { nodes, primary, mixed, channelGates } from '$lib/game/content';
+	import { fmt, live, time } from '$lib/game/format';
+	import { KEY, BACKUP, encode, decode } from '$lib/game/save';
+	import { goal, awards } from '$lib/game/goals';
 
-  let settingsModalOpen = false;
-
-  function openSettings() {
-    settingsModalOpen = true;
-  }
+	let s = $state.raw(fresh());
+	let selected = $state(0),
+		bulk = $state(true);
+	let width = $state(1600),
+		height = $state(940);
+	const scale = $derived(width < 1000 ? 1 : Math.max(0.78, Math.min(1, width / 1560, height / 925)));
+	let dialog: HTMLDialogElement;
+	let modal = $state(''),
+		message = $state(''),
+		error = $state(''),
+		muted = $state(false);
+	let overwrite = $state(0);
+	let clock = 0,
+		lastSaved = 0,
+		backupAt = 0,
+		noticeTimer: ReturnType<typeof setTimeout>;
+	let audio: AudioContext | undefined;
+	const q = $derived(rates(s));
+	const echo = $derived(previewEcho(s));
+	const achievements = $derived(awards(s));
+	const next = $derived(goal(s));
+	const intro = $derived(s.cores === 0 && !s.resets);
+	const running = $derived(s.started);
+	const meter = $derived(signal(s));
+	const ready = $derived(readyCore(s));
+	function sound(i = 0) {
+		if (muted || !window.AudioContext) return;
+		audio ??= new AudioContext();
+		const t = audio.currentTime;
+		const wave = audio.createOscillator(),
+			gain = audio.createGain();
+		wave.frequency.value = 261.63 * 2 ** ([0, 2, 4, 7, 9, 11, 12, 16][i] / 12);
+		wave.type = 'sine';
+		gain.gain.setValueAtTime(0.06, t);
+		gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+		wave.connect(gain);
+		gain.connect(audio.destination);
+		wave.start();
+		wave.stop(t + 0.25);
+	}
+	function notice(text: string) {
+		clearTimeout(noticeTimer);
+		message = text;
+		noticeTimer = setTimeout(() => (message = ''), 3300);
+	}
+	function save(forceBackup = false) {
+		try {
+			const snapshot = encode(s, clock);
+			if (forceBackup || clock - backupAt >= 60000) {
+				const previous = localStorage.getItem(KEY);
+				if (previous) localStorage.setItem(BACKUP, previous);
+				backupAt = clock;
+			}
+			localStorage.setItem(KEY, snapshot);
+			lastSaved = clock;
+		} catch {
+			notice('Storage unavailable. Export your save from Settings.');
+		}
+	}
+	function change(text?: string) {
+		s = { ...s };
+		if (text) {
+			sound(selected);
+			notice(text);
+		}
+		save();
+	}
+	function update() {
+		const now = Date.now();
+		const dt = (now - clock) / 1000;
+		clock = now;
+		if (!s.started || dt <= 0) return;
+		const previous = s.discoveries.slice();
+		advance(s, dt);
+		const found = s.discoveries.findIndex((value, i) => value && !previous[i]);
+		if (found !== -1) notice(nodes[found].name + ' discovery complete.');
+		s = { ...s };
+		if (now - lastSaved >= 5000) save();
+	}
+	// Only the display cadence depends on refresh rate. Elapsed wall time
+	// also covers suspended frames, including a return from another tab.
+	$effect(() => {
+		if (!running) return;
+		let frame: number;
+		function draw() {
+			update();
+			frame = requestAnimationFrame(draw);
+		}
+		frame = requestAnimationFrame(draw);
+		return () => cancelAnimationFrame(frame);
+	});
+	onMount(() => {
+		clock = backupAt = lastSaved = Date.now();
+		try {
+			muted = localStorage.getItem(KEY + ':sound') === 'off';
+			const text = localStorage.getItem(KEY);
+			if (text) {
+				const loaded = decode(text, clock);
+				s = loaded.game;
+				const previous = Number(sessionStorage.getItem(KEY + ':node'));
+				if (s.open[previous]) selected = previous;
+				if (loaded.elapsed >= 10)
+					notice('Welcome back · ' + time(loaded.elapsed) + ' of production restored.');
+			}
+		} catch {
+			try {
+				s = decode(localStorage.getItem(BACKUP) ?? '', clock).game;
+				notice('Loaded your backup save.');
+			} catch {
+				notice('Could not read the previous save.');
+			}
+		}
+		const flush = () => {
+			update();
+			if (s.started) save();
+		};
+		window.addEventListener('pagehide', flush);
+		document.addEventListener('visibilitychange', flush);
+		return () => {
+			flush();
+			clearTimeout(noticeTimer);
+			window.removeEventListener('pagehide', flush);
+			document.removeEventListener('visibilitychange', flush);
+			audio?.close();
+		};
+	});
+	async function show(name: string) {
+		modal = name;
+		error = '';
+		overwrite = 0;
+		await tick();
+		if (!dialog.open) dialog.showModal();
+	}
+	function close() {
+		dialog.close();
+		modal = '';
+	}
+	function pick(id: number) {
+		if (!s.open[id]) {
+			if (!canOpen(s, id)) {
+				notice(
+					nodes[id].kind +
+						' costs ' +
+						fmt(gate(s, id)) +
+						' bits. Opening it resets your bits and keeps other resources.',
+				);
+				return;
+			}
+			unlock(s, id);
+			selected = id;
+			change(
+				nodes[id].name +
+					' online. ' +
+					(primary.filter((k) => s.open[k]).length === 1 && id <= 3
+						? 'Core collection is now automatic.'
+						: nodes[id].kind + ' unlocked.'),
+			);
+		} else if (id !== selected) sound(id);
+		selected = id;
+		try {
+			sessionStorage.setItem(KEY + ':node', String(id));
+		} catch {}
+	}
+	function start() {
+		if (!s.started) {
+			clock = Date.now();
+			awaken(s);
+			change('Signal online. Your first core forms at 8 bits.');
+		} else if (collapse(s)) {
+			change('First core formed. Buy a clock to speed up the next cycle.');
+		}
+	}
+	function prestige() {
+		if (!recordEcho(s, overwrite || undefined)) return;
+		selected = 7;
+		change('Echo ' + s.resets + ' recorded. Your previous signal is playing.');
+		show('Recorded');
+	}
+	function shortcut(e: KeyboardEvent) {
+		if (
+			dialog?.open ||
+			e.ctrlKey ||
+			e.metaKey ||
+			e.altKey ||
+			e.repeat ||
+			e.target instanceof HTMLInputElement
+		)
+			return;
+		const key = e.key.toLowerCase();
+		if (intro && key === ' ') {
+			e.preventDefault();
+			start();
+			return;
+		}
+		if (key === '?') show('How to play');
+		if (intro) return;
+		const id = '0rgbycme'.indexOf(key);
+		if (id !== -1 && s.open[id]) pick(id);
+		if (key === 'p' && collapse(s)) change('Signal collapsed.');
+	}
+	function download() {
+		const link = document.createElement('a');
+		link.download = 'bits-collector-' + Date.now() + '.json';
+		link.href = URL.createObjectURL(new Blob([encode(s, clock)], { type: 'application/json' }));
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+	}
+	function restore(text: string) {
+		try {
+			const result = decode(text);
+			if (!confirm('Replace your current run with this save?')) return;
+			s = result.game;
+			selected = 0;
+			clock = Date.now();
+			save(true);
+			close();
+			notice('Save restored.');
+		} catch {
+			error = 'Could not load this save. Your current game is unchanged.';
+		}
+	}
 </script>
 
-<!-- Navigation Bar -->
-<NavigationBar onSettingsClick={openSettings} />
-
-<!-- Settings Modal -->
-<SettingsModal bind:isOpen={settingsModalOpen} />
-
-<!-- Main Game Layout - CSS Grid -->
-<div class="min-h-screen grid grid-cols-1 2xl:grid-cols-5">
-  <!-- Grinding Area (40% - 2/5, 33% on tablet) -->
-  <div
-    class="md:col-span-1 lg:col-span-2 min-h-[33vh] md:min-h-full border-b md:border-b-0 md:border-r lg:border-r border-green-500/20"
-  >
-    <GrindingArea />
-  </div>
-
-  <!-- Buying Area (40% - 2/5, 33% on tablet) -->
-  <div class="md:col-span-1 lg:col-span-2 min-h-[34vh] md:min-h-full">
-    <BuyingArea />
-  </div>
-
-  <!-- Widgets Area (20% - 1/5, 33% on tablet) -->
-  <div
-    class="md:col-span-1 lg:col-span-1 min-h-[33vh] md:min-h-full border-b md:border-b-0 md:border-r lg:border-r border-green-500/20"
-  >
-    <WidgetsArea />
-  </div>
+<svelte:window bind:innerWidth={width} bind:innerHeight={height} onkeydown={shortcut} />
+<div class="app" style:--scale={scale}>
+	<header>
+		<div class="logo">
+			<img src="/bit.svg" alt="" class:mono={!s.open.some((v, i) => i > 0 && v)} />Bits Collector
+		</div>
+		{#if !intro}
+			<button class="score" onclick={() => pick(0)}>
+				<strong>{live(s.bits)} Bits</strong><small>+{fmt(q.score)}/s</small>
+			</button>
+			<div class="wallet">
+				{#each [...primary, ...mixed] as i}
+					{#if s.open[i]}
+						<button title={nodes[i].name} style:--tone={nodes[i].color} onclick={() => pick(i)}>
+							<b>{nodes[i].mark}</b>{live(s.bank[i])}
+						</button>
+					{/if}
+				{/each}
+			</div>
+		{/if}
+		<span class="spacer"></span>
+		<nav>
+			<button aria-label="How to play" title="How to play" onclick={() => show('How to play')}>
+				<CircleHelp size={20} />
+			</button>
+			{#if !intro}
+				<button aria-label="Statistics" title="Statistics" onclick={() => show('Statistics')}>
+					<Activity size={20} />
+				</button>
+				<button aria-label="Achievements" title="Achievements" onclick={() => show('Achievements')}>
+					<Trophy size={19} />
+				</button>
+			{/if}
+			<button
+				aria-label={muted ? 'Enable sound' : 'Mute sound'}
+				onclick={() => {
+					muted = !muted;
+					sound();
+					try {
+						localStorage.setItem(KEY + ':sound', muted ? 'off' : 'on');
+					} catch {}
+				}}
+			>
+				{#if muted}<VolumeX size={20} />{:else}<Volume2 size={20} />{/if}
+			</button>
+			<button aria-label="Settings" title="Settings" onclick={() => show('Settings')}>
+				<Settings2 size={20} />
+			</button>
+		</nav>
+	</header>
+	{#if intro}
+		<main class="intro dots">
+			<Bit pulse={Math.floor(s.time / 2)} />
+			<h1>{s.started ? live(s.bits) + ' Bits' : '1 Bit'}</h1>
+			{#if !s.started}
+				<p>A single bit. No signal yet.</p>
+				<button class="primary collect" onclick={start}><Power size={19} /> Ignite <kbd>Space</kbd></button>
+			{:else}
+				<p>+1 bit/s</p>
+				<div class="first">
+					<div class="meter">
+						<div style:transform-origin="left" style:transform={'scaleX(' + meter.progress + ')'}></div>
+					</div>
+					<div class="line muted"><span>Next core</span><span>{fmt(meter.to)} bits</span></div>
+					<button class="primary collect" disabled={!ready} onclick={start}>
+						<RotateCw size={18} />{ready
+							? 'Reset for +' + fmt(ready) + (ready === 1 ? ' core' : ' cores')
+							: 'Forming a core…'}
+					</button>
+				</div>
+			{/if}
+		</main>
+	{:else}
+		<main class="workspace">
+			<Tree {s} {q} {selected} {pick} />
+			<Panel {s} {q} id={selected} {change} record={() => show('Record echo')} bind:bulk />
+		</main>
+	{/if}
+	<footer>
+		<span class="lamp" style:color={nodes[selected].color}></span>
+		{#if message}<span role="status">{message}</span>
+		{:else if !intro && s.open[next.id]}<button class="target" onclick={() => pick(next.id)}>
+				{next.label}<ChevronRight size={14} />
+			</button>
+		{:else}<span>{next.label}</span>{/if}
+		<span class="spacer"></span>
+		<small>{intro ? 'FIRST LIGHT' : time(s.time)}</small>
+	</footer>
 </div>
+
+<dialog style:--scale={scale} bind:this={dialog} onclose={() => (modal = '')}>
+	<div class="line">
+		<h2>{modal}</h2>
+		<button class="close" aria-label="Close" onclick={close}><X size={19} /></button>
+	</div>
+	{#if modal === 'Record echo'}
+		<p>
+			Keep this build as a signal. Replay starts at {fmt(q.playback * 100)}% of its average output over the
+			last 30 seconds. Previous echoes are excluded.
+		</p>
+		<div class="line">
+			{#each echo.native as v, i}<b style:--tone={nodes[i + 1].color}>
+					{nodes[i + 1].mark} +{fmt(v * q.playback)}/s
+				</b>{/each}
+		</div>
+		<p><strong>Reset</strong> bits, cores, all six color stocks, generators and credits.</p>
+		<p><strong>Keep</strong> all channels, upgrades, milestones, automation, deck modules and recordings.</p>
+		{#if s.loops.length >= 3}
+			<p>Choose a recording to replace.</p>
+			<div class="line">
+				{#each s.loops as loop}<button
+						class="chip"
+						class:on={overwrite === loop.id}
+						onclick={() => (overwrite = loop.id)}
+					>
+						Echo {loop.id}
+					</button>{/each}
+			</div>
+		{/if}
+		<button
+			class="primary wide"
+			disabled={!echo.ready || (s.loops.length >= 3 && !overwrite)}
+			onclick={prestige}
+		>
+			Reset & record · +{fmt(echo.shards)}
+			{echo.shards === 1 ? 'shard' : 'shards'}
+		</button>
+	{:else if modal === 'Recorded'}
+		<svg
+			class="echo-art"
+			viewBox="0 0 29 15"
+			role="img"
+			aria-label="Two pixel signals overlap"
+			shape-rendering="crispEdges"
+		>
+			{#each [0, 1] as i}
+				<g transform={'translate(' + (i * 11 + 3) + ' 1)'} opacity={i ? 1 : 0.6}>
+					<path
+						fill={i ? '#c6acff' : '#54eccf'}
+						d="M3 0H9V1H11V3H12V12H10V11H8V13H6V11H4V12H2V11H0V3H1V1H3Z"
+					/>
+					<path fill="#13141a" d="M3 4H5V7H3ZM7 4H9V7H7Z" />
+				</g>
+			{/each}
+		</svg>
+		<h3>Echo {s.resets} is playing.</h3>
+		<p>
+			{s.resets === 1
+				? 'First Light complete. You can now discover the last two upgrades of each channel and mix different builds.'
+				: 'Your new build is already collecting bits alongside you.'}
+		</p>
+		<p>Last run {time(s.loops[0].duration)} · Best {time(s.fast)}</p>
+		<button
+			class="wide primary"
+			onclick={() => {
+				close();
+				pick(0);
+			}}
+		>
+			Continue <ArrowRight size={16} />
+		</button>
+	{:else if modal === 'Statistics'}
+		<div class="line">Time online & away <b>{time(s.time)}</b></div>
+		<div class="line">Lifetime bits <b>{fmt(s.lifetime)}</b></div>
+		<div class="line">Best signal <b>{fmt(s.best)}</b></div>
+		<div class="line">Clock <b>+{fmt(q.clockRate)}/s</b></div>
+		{#each primary as i}
+			<div class="line" style:--tone={nodes[i].color}>
+				{nodes[i].name} · {fmt(q.native[i - 1])} live + {fmt(q.echoes[i - 1])} echo
+				<b>+{fmt(q.gross[i - 1] * BITS_PER_PRIMARY)} bits/s</b>
+			</div>
+		{/each}
+		<div class="line">Bits from mixes <b>+{fmt(q.mixScore)}/s</b></div>
+		{#if s.owned[0][2]}<div class="line">Color match <b>+{fmt(q.match)}/s</b></div>{/if}
+		<div class="line">Collapses / echoes <b>{s.collapses} / {s.resets}</b></div>
+		{#if s.resets}<div class="line">First echo <b>{time(s.firstEcho)}</b></div>{/if}
+	{:else if modal === 'Achievements'}
+		<p>{achievements.filter((a) => a[2]).length} / {achievements.length} discovered</p>
+		<div class="badges">
+			{#each achievements as [name, desc, done]}<div class:done>
+					<h3>{done ? '✓ ' : ''}{name}</h3>
+					<span>{desc}</span>
+				</div>{/each}
+		</div>
+	{:else if modal === 'Settings'}
+		<p>First Light · Stage 01</p>
+		<p>
+			Saved in this browser every five seconds and after each action. Progress continues for up to eight hours
+			away.
+		</p>
+		<button class="wide" onclick={download}><Download size={17} />Export save</button>
+		<label class="file">
+			<FolderUp size={17} />Import save<input
+				type="file"
+				accept=".json"
+				onchange={async (e) => {
+					const input = e.currentTarget;
+					const f = input.files?.[0];
+					if (f && f.size <= 100000) restore(await f.text());
+					else error = 'Select a valid save.';
+					input.value = '';
+				}}
+			/>
+		</label>
+		<button class="wide" onclick={() => restore(localStorage.getItem(BACKUP) ?? '')}>
+			Restore local backup
+		</button>
+		<button class="wide danger" onclick={() => show('Erase run?')}>Start over</button>
+		{#if error}<p class="danger">{error}</p>{/if}
+	{:else if modal === 'Erase run?'}
+		<p>
+			This clears your First Light progress including echoes. Other games and older prototypes are untouched.
+		</p>
+		<button
+			class="wide danger"
+			onclick={() => {
+				s = fresh();
+				clock = Date.now();
+				save(true);
+				selected = 0;
+				close();
+				notice('New signal.');
+			}}
+		>
+			Erase progress
+		</button>
+		<button class="wide" onclick={close}>Cancel</button>
+	{:else if modal === 'How to play'}
+		<p>
+			<strong>Ignite once.</strong> Bits accumulate on their own. Reset bits to collect cores. Waiting longer can
+			earn more at once. The first 8 bits earn a core. At 32 bits the reward doubles, at 72 it triples. Buy a Clock
+			for 1 core to speed up the next cycle.
+		</p>
+		<p>
+			<strong>Choose your order.</strong> Save {fmt(channelGates[0])} bits for your first primary. Opening a color
+			or mix resets bits to zero and raises the price of the others in its row. You keep all other resources. Your
+			first color automates core collection.
+		</p>
+		<p>
+			<strong>Follow the signal.</strong> Each unit of RGB adds {BITS_PER_PRIMARY} bits, even when routed to a mix.
+			A mix diverts some of its two inputs and adds {s.discoveries[4] ? 9 : 3} bits per unit produced. Adjust the
+			share if a channel is starved.
+		</p>
+		<p>
+			<strong>Listen for an echo.</strong> Produce enough of all three mixes to record a run. A dot on a node means
+			a new upgrade or reset is available.
+		</p>
+		<small>0 Collection · R G B Y C M Channels · E Echoes · P Collapse · ? Help</small>
+	{/if}
+</dialog>
+
+<style>
+	.intro h1,
+	.score strong {
+		font-variant-numeric: tabular-nums;
+	}
+	.score {
+		justify-content: start;
+		min-width: 178px;
+	}
+	.wallet button {
+		min-width: calc(10ch + 25px);
+		justify-content: space-between;
+	}
+	@media (max-width: 780px) {
+		.score {
+			justify-content: center;
+		}
+	}
+</style>

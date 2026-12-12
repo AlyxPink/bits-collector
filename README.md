@@ -1,38 +1,29 @@
-# sv
+# Bits Collector
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+**First Light** is the playable first stage of a desktop incremental game. Ignite the signal, choose which of three colors to learn first, combine pairs, then record a build and start another one alongside it. The first recording completes the stage. Replays unlock more upgrades and a second playback deck.
 
-## Creating a project
-
-If you're seeing this, you've probably already done this step. Congrats!
+## Run locally
 
 ```sh
-# create a new project in the current directory
-npx sv create
-
-# create a new project in my-app
-npx sv create my-app
+docker --context rootless compose up -d preview
 ```
 
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+Open [the local preview](http://127.0.0.1:18532/). Vite updates the page as files change. This development service binds to loopback. A private Tailscale Serve proxy can forward HTTPS to that port. The allowed hostname lives in [vite.config.ts](vite.config.ts).
 
 ```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
+docker --context rootless compose exec preview bun test
+docker --context rootless compose exec preview bun --bun run check
+docker --context rootless compose exec preview bun --bun run build
+docker --context rootless compose exec preview bun run balance --focus
 ```
 
-## Building
+The build targets Cloudflare. Deploying is a separate step.
 
-To create a production version of your app:
+## Play and test
 
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+- Press Space to ignite and to collect the first core. Use P for subsequent manual resets. The first color makes collection automatic.
+- Use 0 for Collection, R G B Y C M for open colors and E for Echoes. Press ? for help. New branches require a deliberate click.
+- The browser stores progress locally, including up to eight hours of offline production. Export a save from Settings before testing a different build. A private browser window starts a separate game on the same origin.
+- [Stage design and implementation](docs/first-light.md) covers choices, interactions, and the reset contract.
+- [Pacing simulations](docs/simulation.md) describes the 36 routes and decision profiles.
+- [Rendering and time](docs/rendering.md) explains the display loop and timing checks.

@@ -147,7 +147,11 @@ function decide(s: Game, id: number, smart: boolean) {
 	for (const [k, [name]] of upgrades[id].entries()) {
 		if (upgrade(s, id, k)) return name;
 	}
-	return purchase(s, id, machines[id].map((_, k) => k));
+	return purchase(
+		s,
+		id,
+		machines[id].map((_, k) => k),
+	);
 }
 
 export function simulate(

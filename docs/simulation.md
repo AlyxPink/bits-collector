@@ -42,3 +42,16 @@ Use either `--basic` or `--focus` in a run. All profiles call the real engine fo
 - **Discoveries** counts completed experiments through the second echo. **Early** lists the experiments completed by the next opening, or by the first echo for the final mix. A low count can signal that players can move on before they have time to explore the current node.
 - The summary reports minimum, median and maximum times across selected paths. For even sample sizes it uses the upper middle value. A path that fails to record two echoes within four simulated hours is flagged `STALLED` and the command exits unsuccessfully. Missing times appear as zero in the summary.
 - The script measures reproducible strategies. A person may make several purchases in a burst, leave the game idle, or deliberately delay a reset. Use a real playthrough to judge clarity, perceived speed and enjoyment.
+
+## Stage 1 baseline
+
+These are simulated medians across 36 routes, rounded to whole seconds. Echo 2 measures only the second run. They are useful for comparing builds, not a forecast of human session length.
+
+| Profile | Decision interval | First echo | Second echo |
+| --- | ---: | ---: | ---: |
+| Focus on the newest experiment | 3 s | 8m 41s | 1m 24s |
+| Focus on the newest experiment | 8 s | 17m 44s | 3m 12s |
+| Rotate between all open nodes | 8 s | 18m 24s | 4m 00s |
+| Keep sliders at their defaults | 8 s | 29m 04s | 4m 00s |
+
+The focused eight-second profile reaches the first, second and third primary at median times of 0m 32s, 2m 56s and 6m 48s. The three mixes follow at 9m 28s, 12m 16s and 15m 44s. All six experiments are achievable before their next opening on all 36 routes with this profile. The rotating profile often reaches later branches with experiments left to revisit.

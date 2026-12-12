@@ -26,3 +26,7 @@ at 60 Hz. At eight bits the button becomes active and the meter begins the
 next interval. After the first reset, buy a Clock and watch the same eight
 bits arrive in roughly a third of the original time. Switching tabs and
 returning should credit the elapsed time once.
+
+## Why Momentum is independent of refresh rate
+
+While a primary gate is filling, the Clock bonus depends on the fraction of the required bits already held. Over an interval with no purchases, receipt changes or whole-second events, the rate is linear in current bits. Integration uses `expm1` for the gain and `log1p` for the time to the cap. Any remaining time is paid at the capped rate. A slower screen and an offline save therefore earn the same resources as a fast screen. The automated tests compare different time steps, including 144 Hz and a restored save.

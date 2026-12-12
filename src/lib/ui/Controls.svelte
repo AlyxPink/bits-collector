@@ -10,6 +10,7 @@
 		signal,
 		coreFactor,
 		nextCore,
+		timeToSignal,
 		count,
 		collapse,
 	} from '../game/engine';
@@ -67,7 +68,7 @@
 	{@render meter(track.progress)}
 	<div class="line muted">
 		<span>{goal} · {fmt(track.to)} bits</span>
-		<span>{track.progress >= 1 ? 'Ready' : fmt((track.to - s.bits.toNumber()) / q.score) + 's left'}</span>
+		<span>{track.progress >= 1 ? 'Ready' : fmt(timeToSignal(s, q, track.to)) + 's left'}</span>
 	</div>
 	{#if n > 0}
 		<p class="note"><Zap size={16} />Auto · +{coreFactor(s)} cores at {fmt(nextCore(s))} bits</p>

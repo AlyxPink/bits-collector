@@ -58,7 +58,7 @@ export function effectNow(s: Game, q: Rates, id: number, k: number) {
 	switch (id) {
 		case 0:
 			return [
-				x(2 ** (1 + s.open.slice(1, 4).filter(Boolean).length)) + ' clock',
+				x(q.momentum) + ' clock',
 				x(q.interest) + ' clock',
 				'+' + fmt(q.match) + ' bits/s',
 				pct(q.badgeCount * 5) + ' RGB',

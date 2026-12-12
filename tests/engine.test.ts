@@ -66,12 +66,26 @@ describe('First light', () => {
 		expect(collapse(s)).toBe(true);
 		expect(s.levels[0][0]).toBe(1);
 		expect(upgrade(s, 0, 0)).toBe(true);
-		expect(rates(s).score).toBe(6);
+		expect(rates(s).score).toBe(9);
 		expect(gate(s, 1)).toBe(160);
-		advance(s, 26);
+		advance(s, 12);
 		expect(canOpen(s, 1)).toBe(false);
 		advance(s, 1);
 		expect(primary.every((i) => canOpen(s, i))).toBe(true);
+	});
+	test('Momentum crosses its cap at the same time offline and on a high-refresh screen', () => {
+		const s = running();
+		s.levels[0][0] = 1;
+		s.owned[0][0] = true;
+		const saved = encode(s, 0);
+		const fast = decode(saved, 0).game;
+		advance(s, (Math.log(2) * 160) / 9);
+		expect(s.bits.toNumber()).toBeCloseTo(160, 8);
+		expect(rates(s).clockRate).toBeCloseTo(18);
+		const offline = decode(saved, 16000).game;
+		for (let i = 0; i < 16 * 144; i++) advance(fast, 1 / 144);
+		expect(fast.bits.toNumber()).toBeCloseTo(offline.bits.toNumber(), 7);
+		expect(fast.lifetime.toNumber()).toBeCloseTo(160 + 18 * (16 - (Math.log(2) * 160) / 9), 7);
 	});
 	test('the signal fills each new core interval, then follows the next branch', () => {
 		const s = running();

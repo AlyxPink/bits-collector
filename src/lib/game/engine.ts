@@ -15,7 +15,7 @@ const vector = () => nodes.map(() => 0);
 const rgb = () => [0, 0, 0];
 export const WINDOW = 30;
 export const BITS_PER_PRIMARY = 8;
-export const GOAL = 100000;
+export const GOAL = 1500000;
 export type Loop = { id: number; native: number[]; duration: number };
 export function fresh() {
 	return {
@@ -271,12 +271,19 @@ export function rates(s: Game) {
 		return amount;
 	});
 	const interest = 1 + Math.log10(1 + s.bank[0]);
-	const clockRate =
+	// Momentum previews the next permanent doubling while filling each RGB gate.
+	const target = channelGates[primaries];
+	const charge = target ? Math.min(1, s.bits.toNumber() / target) : 0;
+	const multiple = base[0] ? 3 * 2 ** primaries : 1;
+	const momentum = multiple * (base[0] ? 1 + charge : 1);
+	const baseClock =
 		(1 + clock[0] * 2) *
-		(base[0] ? 2 ** (primaries + 1) : 1) *
+		multiple *
 		(s.discoveries[1] ? 1 + 2 * heat : 1) *
 		(base[1] ? interest : 1) *
 		(badges[0] === 3 ? 2 : 1);
+	const clockRate = baseClock * (base[0] ? 1 + charge : 1);
+	const slope = base[0] && target && charge < 1 ? baseClock / target : 0;
 	const mixScore = mixed.reduce((sum, id) => sum + flow[id] * (s.discoveries[4] ? 9 : 3), 0);
 	const match = base[2] ? 5 * BITS_PER_PRIMARY * Math.min(...gross) : 0;
 	const score = s.started
@@ -284,6 +291,9 @@ export function rates(s: Game) {
 		: 0;
 	const print = (s.record || m[5] ? resonance : 1) * (y[5] ? 1 + sockets * 0.01 : 1);
 	return {
+		momentum,
+		slope,
+		target,
 		interest,
 		data: left.data + right.data,
 		badgeCount,
@@ -461,10 +471,30 @@ export function toggleLoop(s: Game, id: number) {
 		: [id, ...s.active].slice(0, s.owned[7][0] ? 2 : 1);
 }
 
+// Between player actions, receipt boundaries and whole seconds, Momentum
+// is the only continuously changing rate. Integrate it exactly up to the
+// branch cap, then pay the remaining time at the capped rate.
+export function timeToSignal(s: Game, q: Rates, to: number) {
+	const gap = Math.max(0, to - s.bits.toNumber());
+	if (!q.slope) return gap / q.score;
+	const charging = Math.min(gap, q.target - s.bits.toNumber());
+	return (
+		Math.log1p((q.slope * charging) / q.score) / q.slope + (gap - charging) / (q.score + q.slope * charging)
+	);
+}
 function tick(s: Game, dt: number, finishReceipt = false) {
 	const q = rates(s);
-	s.bits = s.bits.add(q.score * dt);
-	s.lifetime = s.lifetime.add(q.score * dt);
+	let earned = q.score * dt;
+	if (q.slope) {
+		const untilFull = timeToSignal(s, q, q.target);
+		const gap = q.target - s.bits.toNumber();
+		earned =
+			dt < untilFull
+				? (q.score * Math.expm1(dt * q.slope)) / q.slope
+				: gap + (dt - untilFull) * (q.score + q.slope * gap);
+	}
+	s.bits = s.bits.add(earned);
+	s.lifetime = s.lifetime.add(earned);
 	s.best = s.best.max(s.bits);
 	for (let i = 1; i < 7; i++) {
 		s.bank[i] += q.flow[i] * dt;

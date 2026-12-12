@@ -63,8 +63,8 @@ export const pairs = [
 ];
 export const primary = [1, 2, 3],
 	mixed = [4, 5, 6];
-export const channelGates = [160, 15000, 350000];
-export const mixerGates = [750000, 5000000, 45000000];
+export const channelGates = [160, 28000, 520000];
+export const mixerGates = [1800000, 9300000, 85000000];
 
 export type Machine = [name: string, effect: string, cost: number, growth: number, limit: number];
 export const machines: Machine[][] = [
@@ -84,7 +84,7 @@ export const machines: Machine[][] = [
 	[
 		['Memory bank', '+2 memory slots.', 15, 1.7, 90],
 		['Codec', 'Boost reads per dictionary entry.', 32, 1.95, 70],
-		['Read port', 'Start with 1 port. Each port raises the base limit to 8 × ports².', 45, 2.2, 50],
+		['Read port', 'Base limit = 8 × ports². Includes 1 free port.', 45, 2.2, 50],
 	],
 	[
 		['Socket', '+18% to the color in focus.', 8, 1.65, 70],
@@ -108,7 +108,11 @@ export const machines: Machine[][] = [
 export type Upgrade = [name: string, effect: string, cost: number];
 export const upgrades: Upgrade[][] = [
 	[
-		['Momentum', 'Double Clock output, then double it again for each open primary.', 2],
+		[
+			'Momentum',
+			'Triple the Clock. It doubles as you approach each primary and keeps the boost when you open it.',
+			2,
+		],
 		['Compound interest', 'Multiply Clock output by 1 + log₁₀(1 + unspent cores).', 6],
 		['Color match', 'Gain 40× your lowest RGB rate as extra bits/s.', 16],
 		['Feedback', 'Each milestone adds 5% to live RGB.', 35],

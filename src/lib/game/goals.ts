@@ -1,4 +1,4 @@
-import { canOpen, count, gate, nextCore, previewEcho, readyCore, badge, type Game } from './engine';
+import { canOpen, count, gate, previewEcho, readyCore, badge, type Game } from './engine';
 import { fmt } from './format';
 import { mixed, nodes, primary, upgrades } from './content';
 
@@ -17,8 +17,13 @@ export function goal(s: Game) {
 		const type = row === primary ? 'color' : 'mix';
 		if (canOpen(s, next))
 			return {
-				label: 'Choose a ' + type + ' on the map. Buying one raises the price of the others.',
+				label: 'Open a ' + type + ' on the map. Only bits reset. Other branches in this row will cost more.',
 				id: next,
+			};
+		if (row === primary && !count(s, primary) && s.levels[0][0] === 1 && !s.owned[0][0] && s.bank[0] < 2)
+			return {
+				label: 'At 32 bits, reset for 2 cores to buy Momentum. Or keep building toward your first color.',
+				id: 0,
 			};
 		if (row === primary && !count(s, primary))
 			return {
@@ -28,7 +33,7 @@ export function goal(s: Game) {
 					' bits to choose your first color.',
 				id: 0,
 			};
-		const experiment = [...row].find((i) => s.open[i] && !s.discoveries[i]);
+		const experiment = row.find((i) => s.open[i] && !s.discoveries[i]);
 		return {
 			label:
 				'Next ' +
@@ -38,12 +43,18 @@ export function goal(s: Game) {
 				' bits.' +
 				(experiment
 					? ' Try the ' + nodes[experiment].name + ' experiment for a permanent bonus.'
-					: ' Follow the dots to find available upgrades.'),
+					: ' Glowing nodes have upgrades ready.'),
 			id: experiment ?? 0,
 		};
 	}
 	const echo = previewEcho(s);
 	if (echo.ready) return { label: 'Echo ready. Record your signal and start a new run.', id: 7 };
+	const idle = mixed.find((i) => !s.route[i - 4] && s.made[i] < echo.goal);
+	if (idle)
+		return {
+			label: 'Raise Input share in ' + nodes[idle].name + ' to start producing this mix again.',
+			id: idle,
+		};
 	const bottleneck = mixed.find((i) => s.made[i] === echo.total)!;
 	return {
 		label:

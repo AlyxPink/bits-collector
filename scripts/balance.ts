@@ -104,6 +104,41 @@ function tune(s: Game, id: number) {
 	}
 }
 
+function purchase(s: Game, id: number, choices: number[]) {
+	// Favor the cheapest available generator. Don't empty the core bank every visit.
+	const options = choices.sort((a, b) => cost(s, id, a) - cost(s, id, b));
+	for (const k of options) {
+		if (id === 0 && cost(s, id, k) > funds(s, id) * 0.45) continue;
+		const bulk = id !== 0 && id !== 7 && badge(s, id) > 0;
+		if (buy(s, id, k, bulk)) return machines[id][k][0] + ' ' + s.levels[id][k];
+	}
+}
+
+// Save this panel's currency for the experiment. Other panels can use the
+// decision when nothing useful is affordable here.
+function experiment(s: Game, id: number) {
+	const q = rates(s);
+	switch (id) {
+		case 1:
+			return q.emitters < 8 ? purchase(s, id, [0]) : tune(s, id);
+		case 2:
+			return tune(s, id) ?? purchase(s, id, q.available < 6 ? [0] : [1]);
+		case 3:
+			if (q.d === 0) return tune(s, id);
+			if (q.ceiling < 32) return purchase(s, id, [2]);
+			// Adjust the dictionary as new banks arrive. Both generators improve potential reads.
+			return tune(s, id) ?? purchase(s, id, [0, 1]);
+		case 4:
+			return purchase(s, id, [0, 1]);
+		case 5:
+			if (s.recycle < 100) return tune(s, id);
+			return purchase(s, id, [1]);
+		case 6:
+			if (q.resonance >= 2) return tune(s, id);
+			return purchase(s, id, [0, 1]);
+	}
+}
+
 function decide(s: Game, id: number, smart: boolean) {
 	if (smart) {
 		const action = tune(s, id);
@@ -112,17 +147,19 @@ function decide(s: Game, id: number, smart: boolean) {
 	for (const [k, [name]] of upgrades[id].entries()) {
 		if (upgrade(s, id, k)) return name;
 	}
-	// Favor the cheapest available generator. Don't empty the core bank every visit.
-	const options = machines[id].map((_, k) => k).sort((a, b) => cost(s, id, a) - cost(s, id, b));
-	for (const k of options) {
-		if (id === 0 && cost(s, id, k) > funds(s, id) * 0.45) continue;
-		const bulk = id !== 0 && id !== 7 && badge(s, id) > 0;
-		if (buy(s, id, k, bulk)) return machines[id][k][0] + ' ' + s.levels[id][k];
-	}
+	return purchase(s, id, machines[id].map((_, k) => k));
 }
 
-export function simulate(order: number[], interval: number, verbose = false, smart = true, mixOrder = mixed) {
+export function simulate(
+	order: number[],
+	interval: number,
+	verbose = false,
+	smart = true,
+	mixOrder = mixed,
+	focus = false,
+) {
 	if (!Number.isInteger(interval) || interval < 1) throw Error('Expected positive whole seconds');
+	if (focus && !smart) throw Error('Choose either --basic or --focus');
 	const route = [...order, ...mixOrder];
 	const s = fresh();
 	const opened: number[] = [];
@@ -190,8 +227,18 @@ export function simulate(order: number[], interval: number, verbose = false, sma
 		}
 		const active = [0, ...route.slice(0, opened.length)];
 		if (s.resets) active.push(7);
+		const latest = route[opened.length - 1];
+		const exploring = focus && !s.resets && !s.discoveries[latest];
+		if (exploring) {
+			const result = experiment(s, latest);
+			if (result) {
+				action(nodes[latest].mark + ' ' + result);
+				continue;
+			}
+		}
 		for (let i = 0; i < active.length; i++) {
 			const id = active[cursor++ % active.length];
+			if (exploring && id === latest) continue;
 			const result = decide(s, id, smart);
 			if (result) {
 				action(nodes[id].mark + ' ' + result);
@@ -206,6 +253,7 @@ export function simulate(order: number[], interval: number, verbose = false, sma
 		order: marks(route),
 		interval,
 		smart,
+		focus,
 		opened,
 		discoveries,
 		early,
@@ -228,9 +276,12 @@ if (import.meta.main) {
 		.toUpperCase();
 	const interval = Number(Bun.argv.find((a) => a.startsWith('--interval='))?.split('=')[1] ?? 8);
 	const smart = !Bun.argv.includes('--basic');
+	const focus = Bun.argv.includes('--focus');
 	const selected = route ? paths.filter((p) => marks([...p.rgb, ...p.mixes]) === route) : paths;
 	if (!selected.length) throw Error('Invalid route. Example: --route=RGBYCM');
-	const rows = selected.map(({ rgb, mixes }, i) => simulate(rgb, interval, trace && i === 0, smart, mixes));
+	const rows = selected.map(({ rgb, mixes }, i) =>
+		simulate(rgb, interval, trace && i === 0, smart, mixes, focus),
+	);
 	console.log(
 		'Route   RGB and mix openings (s)           Echo 1    Echo 2    Actions  Max gap  Discoveries  Early',
 	);

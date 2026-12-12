@@ -7,6 +7,7 @@ docker --context rootless compose exec preview bun scripts/balance.ts
 docker --context rootless compose exec preview bun scripts/balance.ts --trace --route=GBRMYC
 docker --context rootless compose exec preview bun scripts/balance.ts --interval=3
 docker --context rootless compose exec preview bun scripts/balance.ts --basic
+docker --context rootless compose exec preview bun scripts/balance.ts --focus --trace --route=RGBYCM
 ```
 
 The default run plays all 36 combinations of the six primary orders and the six mix orders. Use `--route` to choose a single path. `--trace` prints decisions and observed discoveries for the first selected path, including the score rate, gross RGB output and net yield of each mix. Opening a channel or recording an echo can reset resources, so each trace entry shows the state **after** the action.
@@ -19,7 +20,20 @@ The default run plays all 36 combinations of the six primary orders and the six 
 4. Try one adjustment on that panel. Red tests high drive for heat, then returns to peak output. Green compares group sizes and tries to complete its discovery. Blue assigns about a quarter of capacity to the dictionary and enables receipt processing. Mixes increase their input share, focus the weakest primary, reclaim inputs or switch resonance modes. Enable automation once earned.
 5. If no adjustment is due, try the first affordable visible upgrade, then the cheapest available generator. Use bulk purchases only on colors with the appropriate milestone. Preserve a reserve by buying individual Clock or Bus levels only when the price is at most 45% of current cores. Deck modules are always individual purchases.
 
-`--basic` skips step 4, leaving sliders and automation at their defaults. Compare it with the same route and cadence to estimate the benefit of interacting with controls. Both profiles call the real engine for time, resets, unlocks, production and purchases.
+`--basic` skips step 4, leaving sliders and automation at their defaults. Compare it with the same route and cadence to estimate the benefit of interacting with controls.
+
+`--focus` models a player who reads each experiment and tries it immediately. On the first run, after checking for a new opening or a recording, the player gives the newest color priority until its discovery is complete. Each decision still covers just one purchase or adjustment. If the experiment needs more funds, the player saves that color and can spend the decision on another panel. As soon as a new opening is affordable, the player takes it, even if the previous experiment is unfinished. The second run follows the default rotation.
+
+| Color | Experiment strategy |
+| --- | --- |
+| Red | Build up to eight emitters, then push Drive past peak. |
+| Green | Grow six cells, increase group size with Junction and try the group with 20 combinations. |
+| Blue | Assign a dictionary slot, raise the read limit, then improve capacity and compression. |
+| Yellow | Alternate sockets and Temper according to cost. |
+| Cyan | Set Reclaim to maximum and buy condensers. |
+| Magenta | Build up resonance with harmonics and overtones, then select Recording. |
+
+Use either `--basic` or `--focus` in a run. All profiles call the real engine for time, resets, unlocks, production and purchases.
 
 ## Reading the results
 

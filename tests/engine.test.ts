@@ -479,6 +479,15 @@ describe('Echoes and persistence', () => {
 		s.bank[1] = -1;
 		expect(() => decode(encode(s))).toThrow();
 	});
+	test('each experiment can finish before the next branch when prioritised', () => {
+		for (const colors of orders(primary)) {
+			for (const mixes of orders(mixed)) {
+				const run = simulate(colors, 8, false, true, mixes, true);
+				expect(run.early).toEqual([...colors, ...mixes]);
+				expect(run.echoes).toBe(2);
+			}
+		}
+	});
 	test('all 36 orders reach a first recording and a faster second one from scratch', () => {
 		const routes = new Set<string>();
 		for (const colors of orders(primary)) {
